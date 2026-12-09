@@ -97,6 +97,33 @@
   .q-EPIC { color: #c785ff; } .q-LEGENDARY { color: #ff9a33; } .q-ARTIFACT { color: #e6cc80; } .q-HEIRLOOM, .q-WOW_TOKEN { color: #33d6ff; }
   .pending { color: var(--haze); font-weight: 400; }
 
+  /* Ansichten */
+  .tabs { display: flex; gap: 4px; padding: 10px 10px 0; border-bottom: 1px solid var(--seam); position: sticky; top: 0; background: var(--deep); z-index: 2; }
+  .tab { background: none; border: none; border-bottom: 2px solid transparent; padding: 8px 14px 10px; cursor: pointer; color: var(--haze); font-weight: 600; }
+  .tab:hover { color: var(--text); }
+  .tab.on { color: var(--text); border-bottom-color: var(--gold); }
+  .viewbar { padding: 12px 14px; border-bottom: 1px solid var(--seam-soft); }
+  .viewbar .intro { margin: 0 0 10px; color: var(--haze); font-size: 13px; max-width: 80ch; }
+  .ctrls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .small-field { height: 36px; } .small-field input { width: 70px; } .small-field select { min-width: 120px; }
+  .expr-field { height: 36px; } .expr-field input { width: 220px; font-variant-ligatures: none; }
+  .expr-field.bad { border-color: var(--err); }
+  .expr-err { color: var(--err); font-size: 12px; margin-top: 6px; }
+  #table thead th { top: 47px; }
+  .pos .money .g, .pos .money .s, .pos .money .c { color: var(--ok); }
+  .neg .money .g, .neg .money .s, .neg .money .c, .neg { color: var(--err); }
+  .sources td { padding: 6px 8px; }
+  .src-name { display: block; font-size: 11px; color: var(--haze); }
+  .spark { width: 100%; height: 64px; margin-top: 12px; background: var(--deeper); border-radius: var(--r-m); }
+  .spark-legend { display: flex; justify-content: space-between; font-size: 11px; color: var(--haze); margin-top: 4px; }
+  .post b { font: 700 22px var(--display); display: block; }
+  .post small { color: var(--haze); font-size: 13px; }
+  .recipe { background: var(--deeper); border-radius: var(--r-m); padding: 10px 12px; margin-bottom: 8px; }
+  .recipe-head { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--haze); margin-bottom: 4px; }
+  .recipe-head b { color: var(--text); }
+  .recipe .ladder td { padding: 4px 4px; }
+  .recipe td.name { max-width: 200px; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
+
   /* Erste Schritte */
   .onboard { padding: 48px 40px; max-width: 640px; }
   .onboard h2 { font: 700 40px/1.05 var(--display); letter-spacing: -1px; margin: 0 0 12px; }
@@ -190,16 +217,10 @@
 <main>
   <section class="list" id="listWrap">
     <div id="onboard"></div>
+    <div class="tabs" id="tabs" role="tablist" aria-label="Ansicht"></div>
+    <div class="viewbar" id="viewbar" hidden></div>
     <table id="table" hidden>
-      <thead><tr>
-        <th style="width:36px" aria-label="Favorit"></th>
-        <th class="sort" data-k="name">Item</th>
-        <th class="cat">Kategorie</th>
-        <th class="sort num" data-k="min">Ab Preis / Stück</th>
-        <th class="sort num" data-k="qty">Menge</th>
-        <th class="sort num" data-k="n">Angebote</th>
-        <th class="srcc">Quelle</th>
-      </tr></thead>
+      <thead id="thead"></thead>
       <tbody id="rows"></tbody>
     </table>
     <div class="pager" id="pager" hidden>
@@ -414,6 +435,7 @@ async function loadAuctions() {
         st.meta.push({ label: "Handelswaren", n: com.length, t: c.lastMod });
       } catch (e) { if (e.status !== 404) throw e; }
     }
+    await storeAndLoadHistory(Date.parse(st.meta[0]?.t) || Date.now());
     showMeta();
     if (st.query) await runSearch(); else render();
     renderDetail();
@@ -438,6 +460,7 @@ function showMeta() {
     chips.push(`<span class="chip">${esc(m.label)}: ${nf.format(m.n)}</span>`);
     if (t) chips.push(`<span class="age" title="Blizzard aktualisiert die Daten etwa stündlich">${ageRing(age)}Stand ${t.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })}, vor ${age} Min.</span>`);
   }
+  if (st.histSnaps) chips.push(`<span class="chip" title="Gespeicherte Abrufe dieses Auktionshauses in diesem Browser, maximal 14 Tage">Verlauf: ${nf.format(st.histSnaps)} ${st.histSnaps === 1 ? "Abruf" : "Abrufe"}</span>`);
   if (!st.idx.size) chips.push("<span>Dieses Auktionshaus ist leer. Wähl ein anderes.</span>");
   setStatus(chips.join(""));
 }
@@ -457,7 +480,7 @@ async function fetchInfo(key) {
     }
     st.names[key] = isPet
       ? { n: loc(data.name), q: e?.petQ || "COMMON", c: "Haustier", s: loc(data.battle_pet_type?.name) }
-      : { n: loc(data.name), q: data.quality?.type, c: loc(data.item_class?.name), s: loc(data.item_subclass?.name), l: data.level };
+      : { n: loc(data.name), q: data.quality?.type, c: loc(data.item_class?.name), s: loc(data.item_subclass?.name), l: data.level, v: data.sell_price || undefined };
   } catch (err) {
     if (err.status === 404) st.names[key] = { n: `#${id} (unbekannt)`, q: "POOR", c: "", s: "" };
     else throw err;
@@ -504,29 +527,313 @@ async function runSearch() {
   } catch (e) { setStatusText("Suche fehlgeschlagen: " + e.message, true); }
 }
 
+/* ---------- Zusatzdaten: Händlerpreise & Rezepte ---------- */
+const PROF_DE = { Blacksmithing: "Schmiedekunst", Tailoring: "Schneiderei", Leatherworking: "Lederverarbeitung", Engineering: "Ingenieurskunst",
+  Alchemy: "Alchemie", Cooking: "Kochkunst", Enchanting: "Verzauberkunst", Mining: "Bergbau", "First Aid": "Erste Hilfe" };
+const AH_CUT = 0.05; // Auktionshausgebühr auf Verkäufe (Classic: 5 %)
+const ext = { vendor: null, recipes: [], byProduct: new Map(), err: null };
+
+async function loadExtData() {
+  try {
+    const [v, r] = await Promise.all(["data/vendor.json", "data/recipes.json"].map((u) => fetch(u).then((x) => { if (!x.ok) throw new Error(u); return x.json(); })));
+    ext.vendor = v;
+    ext.recipes = r.recipes.map(([p, prof, skill, a, b, reag]) => ({ p: String(p), prof, skill, yield: (a + b) / 2, reag: reag.map(([id, n]) => [String(id), n]) }));
+    for (const [i, rc] of ext.recipes.entries()) { if (!ext.byProduct.has(rc.p)) ext.byProduct.set(rc.p, []); ext.byProduct.get(rc.p).push(i); }
+  } catch (e) { ext.err = "Händlerpreise und Rezepte konnten nicht geladen werden. Diese Funktionen gehen nur über die Website (tim.starbane.de), nicht als lokal geöffnete Datei."; }
+}
+
+/* ---------- Preisverlauf (IndexedDB, 14 Tage) ---------- */
+const DAY = 86400000, KEEP_DAYS = 14;
+const histKey = () => `${st.cfg.region}|${$("ruleset").value}|${$("ahSel").value}`;
+let dbP = null;
+const idb = () => dbP ||= new Promise((res, rej) => {
+  const r = indexedDB.open("tim", 1);
+  r.onupgradeneeded = () => r.result.createObjectStore("snap", { keyPath: ["h", "t"] });
+  r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+});
+const idbReq = (r) => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+
+async function storeAndLoadHistory(t) {
+  st.hist = new Map();
+  try {
+    const db = await idb(), h = histKey(), cut = Date.now() - KEEP_DAYS * DAY;
+    const m = {};
+    for (const e of st.idx.values()) { const mk = marketNow(e); if (mk != null) m[e.key] = [mk, isFinite(e.min) ? e.min : null, e.qty]; }
+    const tx = db.transaction("snap", "readwrite"), os = tx.objectStore("snap");
+    os.put({ h, t, m });
+    os.delete(IDBKeyRange.bound([h, 0], [h, cut]));
+    await new Promise((res, rej) => { tx.oncomplete = res; tx.onerror = () => rej(tx.error); });
+    const snaps = await idbReq(db.transaction("snap").objectStore("snap").getAll(IDBKeyRange.bound([h, cut], [h, Number.MAX_SAFE_INTEGER])));
+    st.histSnaps = snaps.length;
+    for (const s of snaps) for (const [k, v] of Object.entries(s.m)) {
+      if (!st.hist.has(k)) st.hist.set(k, []);
+      st.hist.get(k).push([s.t, v[0], v[1], v[2]]);
+    }
+  } catch (e) { console.warn("Verlauf nicht verfügbar", e); st.histSnaps = 0; }
+}
+
+/* ---------- Preisquellen ---------- */
+// Marktwert aus dem aktuellen Angebot: die günstigsten 15–30 % der Stückzahl, Abbruch bei einem Preissprung
+// von mindestens 20 %, danach Ausreißer jenseits von 1,5 Standardabweichungen verwerfen und mitteln.
+function marketNow(e) {
+  if (!e) return null;
+  if (e.mkt !== undefined) return e.mkt;
+  const rows = e.rows.filter((r) => r[0] != null).map((r) => [r[0], r[1]]).sort((a, b) => a[0] - b[0]);
+  const N = rows.reduce((s, r) => s + r[1], 0);
+  if (!N) return (e.mkt = null);
+  const lo = Math.max(1, Math.ceil(N * 0.15)), hi = Math.max(lo, Math.floor(N * 0.3));
+  const take = []; let cnt = 0, prev = null;
+  for (const [u, q] of rows) {
+    if (cnt >= hi) break;
+    if (cnt >= lo && prev != null && u >= prev * 1.2) break;
+    const n = Math.min(q, hi - cnt); take.push([u, n]); cnt += n; prev = u;
+  }
+  const mean = take.reduce((s, [u, n]) => s + u * n, 0) / cnt;
+  const sd = Math.sqrt(take.reduce((s, [u, n]) => s + n * (u - mean) ** 2, 0) / cnt);
+  const keep = take.filter(([u]) => Math.abs(u - mean) <= 1.5 * sd || sd === 0);
+  const kn = keep.reduce((s, [, n]) => s + n, 0);
+  return (e.mkt = Math.round(keep.reduce((s, [u, n]) => s + u * n, 0) / kn));
+}
+
+// 14-Tage-Marktwert: Tagesmittel der gespeicherten Abrufe, die letzten 3 Tage zählen dreifach.
+function market14(key) {
+  const h = st.hist?.get(key);
+  if (!h || !h.length) return marketNow(st.idx.get(key));
+  const days = new Map(), now = Date.now();
+  for (const [t, mk] of h) { const d = Math.floor((now - t) / DAY); const a = days.get(d) || [0, 0]; a[0] += mk; a[1]++; days.set(d, a); }
+  let s = 0, w = 0;
+  for (const [d, [sum, n]] of days) { const wt = d < 3 ? 3 : 1; s += wt * sum / n; w += wt; }
+  return Math.round(s / w);
+}
+const histDays = (key) => new Set((st.hist?.get(key) || []).map(([t]) => Math.floor((Date.now() - t) / DAY))).size;
+const vendorSell = (key) => ext.vendor?.sell[key] ?? st.names[key]?.v ?? null;
+const vendorBuy = (key) => ext.vendor?.buy[key] ?? null;
+const minBuyout = (key) => { const e = st.idx.get(key); return e && isFinite(e.min) ? e.min : null; };
+
+/* ---------- Preis-Ausdrücke ---------- */
+// Beispiele: "80% markt14", "min(vendorbuy, markt14)", "max(5g, 1.5 * haendler)", "markt - 10s"
+const SOURCES = {
+  minbuyout: (k) => minBuyout(k), mindestpreis: (k) => minBuyout(k), dbminbuyout: (k) => minBuyout(k),
+  markt: (k) => marketNow(st.idx.get(k)), marktjetzt: (k) => marketNow(st.idx.get(k)),
+  markt14: (k) => market14(k), dbmarket: (k) => market14(k), dbhistorical: (k) => market14(k),
+  haendler: (k) => vendorSell(k), "händler": (k) => vendorSell(k), vendorsell: (k) => vendorSell(k),
+  vendorbuy: (k) => vendorBuy(k), haendlerkauf: (k) => vendorBuy(k),
+  herstellung: (k, d) => craftCost(k, d), crafting: (k, d) => craftCost(k, d),
+};
+const FUNCS = {
+  min: (a) => { const v = a.filter((x) => x != null); return v.length ? Math.min(...v) : null; },
+  max: (a) => { const v = a.filter((x) => x != null); return v.length ? Math.max(...v) : null; },
+  avg: (a) => { const v = a.filter((x) => x != null); return v.length ? v.reduce((s, x) => s + x, 0) / v.length : null; },
+  first: (a) => a.find((x) => x != null) ?? null,
+};
+function compileExpr(src) {
+  const toks = []; const re = /\s*(?:(\d+(?:[.,]\d+)?\s*%)|((?:\d+(?:[.,]\d+)?\s*[gsc]\s*)+)|(\d+(?:[.,]\d+)?)|([a-zäöü][a-zäöü0-9]*)|([-+*/(),]))/iy;
+  let m, pos = 0; src = src.trim();
+  while (pos < src.length) {
+    re.lastIndex = pos; m = re.exec(src);
+    if (!m) throw new Error(`Unbekanntes Zeichen bei „${src.slice(pos, pos + 8)}“`);
+    pos = re.lastIndex;
+    if (m[1]) toks.push({ t: "pct", v: parseFloat(m[1].replace(",", ".")) / 100 });
+    else if (m[2]) { let c = 0; for (const [, n, u] of m[2].matchAll(/(\d+(?:[.,]\d+)?)\s*([gsc])/gi)) c += parseFloat(n.replace(",", ".")) * { g: 10000, s: 100, c: 1 }[u.toLowerCase()]; toks.push({ t: "num", v: c }); }
+    else if (m[3]) toks.push({ t: "num", v: parseFloat(m[3].replace(",", ".")) });
+    else if (m[4]) toks.push({ t: "id", v: m[4].toLowerCase() });
+    else toks.push({ t: m[5] });
+  }
+  let i = 0;
+  const peek = () => toks[i]?.t, eat = (t) => { if (peek() !== t) throw new Error(`„${t}“ erwartet`); return toks[i++]; };
+  const expr = () => { let n = term(); while (peek() === "+" || peek() === "-") { const op = toks[i++].t; n = { op, a: n, b: term() }; } return n; };
+  const term = () => { let n = factor(); while (peek() === "*" || peek() === "/") { const op = toks[i++].t; n = { op, a: n, b: factor() }; } return n; };
+  const factor = () => {
+    const tk = toks[i++];
+    if (!tk) throw new Error("Ausdruck unvollständig");
+    if (tk.t === "pct") return { op: "*", a: { num: tk.v }, b: factor() };
+    if (tk.t === "num") return { num: tk.v };
+    if (tk.t === "-") return { op: "-", a: { num: 0 }, b: factor() };
+    if (tk.t === "(") { const n = expr(); eat(")"); return n; }
+    if (tk.t === "id") {
+      if (peek() === "(") {
+        if (!FUNCS[tk.v]) throw new Error(`Unbekannte Funktion „${tk.v}“`);
+        i++; const args = [expr()]; while (peek() === ",") { i++; args.push(expr()); } eat(")");
+        return { fn: tk.v, args };
+      }
+      if (!SOURCES[tk.v]) throw new Error(`Unbekannte Preisquelle „${tk.v}“`);
+      return { src: tk.v };
+    }
+    throw new Error(`Unerwartetes „${tk.t}“`);
+  };
+  const ast = expr();
+  if (i < toks.length) throw new Error(`Unerwartetes „${toks[i].v ?? toks[i].t}“`);
+  return ast;
+}
+function evalExpr(n, key, depth = 0) {
+  if (n.num != null) return n.num;
+  if (n.src) return SOURCES[n.src](key, depth);
+  if (n.fn) return FUNCS[n.fn](n.args.map((a) => evalExpr(a, key, depth)));
+  const a = evalExpr(n.a, key, depth), b = evalExpr(n.b, key, depth);
+  if (a == null || b == null) return null;
+  return n.op === "+" ? a + b : n.op === "-" ? a - b : n.op === "*" ? a * b : (b ? a / b : null);
+}
+
+/* ---------- Handwerk ---------- */
+function recipeCost(rc, depth = 0) {
+  let sum = 0; const parts = [];
+  for (const [id, n] of rc.reag) {
+    const p = depth > 2 ? null : evalExpr(tools.matAst, id, depth + 1);
+    parts.push([id, n, p]);
+    if (p == null) sum = null; else if (sum != null) sum += p * n;
+  }
+  return { total: sum, perUnit: sum == null ? null : sum / rc.yield, parts };
+}
+function craftCost(key, depth = 0) {
+  if (depth > 2) return null;
+  const list = ext.byProduct.get(key); if (!list) return null;
+  let best = null;
+  for (const i of list) { const c = recipeCost(ext.recipes[i], depth).perUnit; if (c != null && (best == null || c < best)) best = c; }
+  return best;
+}
+
+/* ---------- Werkzeug-Einstellungen ---------- */
+const TOOLS_DEFAULT = { deal: "80% markt14", mat: "min(vendorbuy, markt14)", value: "markt14", minVendor: 0, minDeal: 1, minCraft: 1, prof: "" };
+const tools = Object.assign({}, TOOLS_DEFAULT, JSON.parse(localStorage.getItem("wowah.tools") || "{}"));
+const saveTools = () => localStorage.setItem("wowah.tools", JSON.stringify({ deal: tools.deal, mat: tools.mat, value: tools.value, minVendor: tools.minVendor, minDeal: tools.minDeal, minCraft: tools.minCraft, prof: tools.prof }));
+function setExpr(k, src) {
+  try { tools[k + "Ast"] = compileExpr(src); tools[k] = src; tools[k + "Err"] = ""; saveTools(); }
+  catch (e) { tools[k + "Err"] = e.message; }
+}
+for (const k of ["deal", "mat", "value"]) { setExpr(k, tools[k]); if (tools[k + "Err"]) setExpr(k, TOOLS_DEFAULT[k]); }
+
+/* ---------- Ansichten ---------- */
+const nameOf = (key) => st.names[key]?.n || "";
+const itemName = (key) => {
+  const info = st.names[key];
+  if (!info) return `<span class="pending">${key.startsWith("p") ? "Haustier" : "Item"} ${esc(key.replace(/^p/, ""))} …</span>`;
+  return `<span class="q-${esc(info.q || "COMMON")}">${esc(info.n)}</span>`;
+};
+const catOf = (key) => { const i = st.names[key]; return i ? [i.c, i.s].filter(Boolean).join(", ") : ""; };
+const gold = (v) => Math.round((parseFloat(String(v).replace(",", ".")) || 0) * 10000);
+const profitHtml = (v) => v == null ? money(null) : `<span class="${v >= 0 ? "pos" : "neg"}">${v < 0 ? "−" : ""}${money(Math.abs(v))}</span>`;
+
+const VIEWS = {
+  browse: {
+    label: "Alle Items", intro: "",
+    sort: { k: "n", dir: -1 },
+    cols: [
+      { k: "name", label: "Item", cls: "name", html: (r) => itemName(r.key), val: (r) => nameOf(r.key) || "￿" },
+      { k: "cat", label: "Kategorie", cls: "cat", html: (r) => esc(catOf(r.key)) },
+      { k: "min", label: "Ab Preis / Stück", num: 1, html: (r) => money(minBuyout(r.key)), val: (r) => minBuyout(r.key) },
+      { k: "mkt", label: "Marktwert", num: 1, html: (r) => money(market14(r.key)), val: (r) => market14(r.key) },
+      { k: "qty", label: "Menge", num: 1, html: (r) => nf.format(r.e.qty), val: (r) => r.e.qty },
+      { k: "n", label: "Angebote", num: 1, html: (r) => nf.format(r.e.n), val: (r) => r.e.n },
+    ],
+    rows: () => [...st.idx.values()].map((e) => ({ key: e.key, e })),
+  },
+  vendor: {
+    label: "Händler-Flips",
+    intro: "Auktionen, die weniger kosten, als der Händler dir für das Item zahlt. Kaufen und direkt beim Händler verkaufen.",
+    sort: { k: "profit", dir: -1 },
+    controls: () => `<label class="field small-field"><span>Mindestgewinn</span><input data-tool="minVendor" type="number" min="0" step="0.01" value="${tools.minVendor}"><span>g</span></label>`,
+    cols: [
+      { k: "name", label: "Item", cls: "name", html: (r) => itemName(r.key), val: (r) => nameOf(r.key) || "￿" },
+      { k: "min", label: "Ab Preis", num: 1, html: (r) => money(r.e.min), val: (r) => r.e.min },
+      { k: "vs", label: "Händler zahlt", num: 1, html: (r) => money(r.vs), val: (r) => r.vs },
+      { k: "qtyU", label: "Stück darunter", num: 1, html: (r) => nf.format(r.qtyU), val: (r) => r.qtyU },
+      { k: "cost", label: "Einsatz", num: 1, html: (r) => money(r.cost), val: (r) => r.cost },
+      { k: "profit", label: "Gewinn", num: 1, html: (r) => profitHtml(r.profit), val: (r) => r.profit },
+    ],
+    rows: () => {
+      if (!ext.vendor) return [];
+      const out = [], minP = gold(tools.minVendor);
+      for (const e of st.idx.values()) {
+        const vs = vendorSell(e.key); if (!vs || !(e.min < vs)) continue;
+        let qtyU = 0, profit = 0, cost = 0;
+        for (const [u, q] of e.rows) if (u != null && u < vs) { qtyU += q; profit += (vs - u) * q; cost += u * q; }
+        if (profit >= minP && profit > 0) out.push({ key: e.key, e, vs, qtyU, profit, cost });
+      }
+      return out;
+    },
+  },
+  deals: {
+    label: "Schnäppchen",
+    intro: "Angebote unter deinem Höchstpreis. Gewinn = Weiterverkauf zum Marktwert abzüglich 5 % Auktionsgebühr.",
+    sort: { k: "profit", dir: -1 },
+    controls: () => `${exprField("deal", "Höchstpreis")}<label class="field small-field"><span>Mindestgewinn</span><input data-tool="minDeal" type="number" min="0" step="0.01" value="${tools.minDeal}"><span>g</span></label>`,
+    cols: [
+      { k: "name", label: "Item", cls: "name", html: (r) => itemName(r.key), val: (r) => nameOf(r.key) || "￿" },
+      { k: "min", label: "Ab Preis", num: 1, html: (r) => money(r.e.min), val: (r) => r.e.min },
+      { k: "mkt", label: "Marktwert", num: 1, html: (r) => money(r.mkt), val: (r) => r.mkt },
+      { k: "pct", label: "% vom Markt", num: 1, html: (r) => `${Math.round(r.pct)} %`, val: (r) => r.pct },
+      { k: "qtyU", label: "Stück darunter", num: 1, html: (r) => nf.format(r.qtyU), val: (r) => r.qtyU },
+      { k: "profit", label: "Gewinn", num: 1, html: (r) => profitHtml(r.profit), val: (r) => r.profit },
+    ],
+    rows: () => {
+      if (!tools.dealAst) return [];
+      const out = [], minP = gold(tools.minDeal);
+      for (const e of st.idx.values()) {
+        if (!isFinite(e.min)) continue;
+        const max = evalExpr(tools.dealAst, e.key), mkt = market14(e.key);
+        if (max == null || !mkt || e.min > max) continue;
+        let qtyU = 0, profit = 0;
+        for (const [u, q] of e.rows) if (u != null && u <= max) { qtyU += q; profit += (mkt * (1 - AH_CUT) - u) * q; }
+        if (profit >= minP && profit > 0) out.push({ key: e.key, e, mkt, pct: e.min / mkt * 100, qtyU, profit });
+      }
+      return out;
+    },
+  },
+  craft: {
+    label: "Handwerk",
+    intro: "Gewinn pro Herstellung: Verkaufswert abzüglich 5 % Auktionsgebühr minus Materialkosten. Rezepte aus Classic, neue Forever-Rezepte fehlen.",
+    sort: { k: "profit", dir: -1 },
+    controls: () => `<label class="field small-field"><span>Beruf</span><select data-tool="prof"><option value="">Alle</option>${Object.entries(PROF_DE).map(([k, v]) => `<option value="${k}" ${tools.prof === k ? "selected" : ""}>${v}</option>`).join("")}</select></label>
+      ${exprField("mat", "Materialpreis")}${exprField("value", "Verkaufswert")}
+      <label class="field small-field"><span>Mindestgewinn</span><input data-tool="minCraft" type="number" step="0.01" value="${tools.minCraft}"><span>g</span></label>`,
+    cols: [
+      { k: "name", label: "Produkt", cls: "name", html: (r) => itemName(r.key) + (r.rc.yield !== 1 ? ` <span class="pending">×${r.rc.yield}</span>` : ""), val: (r) => nameOf(r.key) || "￿" },
+      { k: "prof", label: "Beruf", cls: "cat", html: (r) => `${esc(PROF_DE[r.rc.prof] || r.rc.prof)} ${r.rc.skill || ""}`, val: (r) => r.rc.skill },
+      { k: "cost", label: "Materialkosten", num: 1, html: (r) => money(r.cost), val: (r) => r.cost },
+      { k: "value", label: "Verkaufswert", num: 1, html: (r) => money(r.value), val: (r) => r.value },
+      { k: "profit", label: "Gewinn", num: 1, html: (r) => profitHtml(r.profit), val: (r) => r.profit },
+      { k: "n", label: "Angebote", num: 1, html: (r) => nf.format(st.idx.get(r.key)?.n || 0), val: (r) => st.idx.get(r.key)?.n || 0 },
+    ],
+    rows: () => {
+      if (!tools.matAst || !tools.valueAst) return [];
+      const out = [], minP = gold(tools.minCraft);
+      for (const rc of ext.recipes) {
+        if (tools.prof && rc.prof !== tools.prof) continue;
+        if (!st.idx.has(rc.p)) continue; // nur Produkte, die gerade gehandelt werden
+        const cost = recipeCost(rc).total, v = evalExpr(tools.valueAst, rc.p);
+        if (cost == null || v == null) continue;
+        const value = v * rc.yield, profit = value * (1 - AH_CUT) - cost;
+        if (profit >= minP) out.push({ key: rc.p, rc, cost, value, profit });
+      }
+      return out;
+    },
+  },
+};
+const exprField = (k, label) => `<label class="field expr-field ${tools[k + "Err"] ? "bad" : ""}" title="Preisquellen: minbuyout, markt, markt14, haendler, vendorbuy, herstellung. Funktionen: min, max, avg, first. Beispiele: 80% markt14, min(vendorbuy, markt14), max(5g, 2 * haendler)">
+  <span>${label}</span><input data-expr="${k}" value="${esc(tools[k])}" spellcheck="false"></label>${tools[k + "Err"] ? `<span class="expr-err">${esc(tools[k + "Err"])}</span>` : ""}`;
+
 /* ---------- Darstellung ---------- */
+st.view = localStorage.getItem("wowah.view") || "browse";
+st.sorts = {};
+const curView = () => VIEWS[st.view] || VIEWS.browse;
+const curSort = () => st.sorts[st.view] || curView().sort;
+
 function currentList() {
-  const q = st.query.trim().toLowerCase();
-  let list = [...st.idx.values()];
-  if ($("onlyFav").checked) list = list.filter((e) => st.fav.has(e.key));
-  if (q) list = list.filter((e) => (st.searchKeys && st.searchKeys.has(e.key)) || e.key === q || (st.names[e.key]?.n || "").toLowerCase().includes(q));
-  const { k, dir } = st.sort;
-  const val = (e) => k === "name" ? (st.names[e.key]?.n ?? "￿") : k === "min" ? (isFinite(e.min) ? e.min : Infinity) : e[k];
+  const v = curView(), q = st.query.trim().toLowerCase();
+  let list = v.rows();
+  if ($("onlyFav").checked) list = list.filter((r) => st.fav.has(r.key));
+  if (q) list = list.filter((r) => (st.searchKeys && st.searchKeys.has(r.key)) || r.key === q || nameOf(r.key).toLowerCase().includes(q));
+  const { k, dir } = curSort(), col = v.cols.find((c) => c.k === k) || v.cols[0];
+  const val = (r) => col.val ? col.val(r) : 0;
   list.sort((a, b) => {
     const x = val(a), y = val(b);
-    if (k === "name") return dir * x.localeCompare(y);
-    if (x === Infinity) return 1; if (y === Infinity) return -1;
+    if (typeof x === "string" || typeof y === "string") return dir * String(x).localeCompare(String(y));
+    const xn = x == null || !isFinite(x), yn = y == null || !isFinite(y);
+    if (xn || yn) return xn - yn;
     return dir * (x - y);
   });
   return list;
 }
-
-function nameHtml(e) {
-  const info = st.names[e.key];
-  if (!info) return `<span class="pending">${e.kind === "pet" ? "Haustier" : "Item"} ${e.id} …</span>`;
-  return `<span class="q-${esc(info.q || "COMMON")}">${esc(info.n)}</span>`;
-}
-const starHtml = (key) => `<button class="star ${st.fav.has(key) ? "on" : ""}" data-fav="${esc(key)}" aria-pressed="${st.fav.has(key)}" title="${st.fav.has(key) ? "Aus Favoriten entfernen" : "Zu Favoriten"}">★</button>`;
 
 function renderOnboard() {
   const box = $("onboard");
@@ -535,45 +842,48 @@ function renderOnboard() {
   const s1 = !!(st.cfg.id && st.cfg.secret), s2 = !!$("ahSel").value;
   box.innerHTML = `<div class="onboard">
     <h2>Das Auktionshaus, ohne einzuloggen.</h2>
-    <p>Tim zeigt dir Preise und Angebote aus WoW Forever direkt aus der Blizzard-API. Daten werden etwa stündlich aktualisiert.</p>
+    <p>Tim zeigt dir Preise und Angebote aus WoW Forever direkt aus der Blizzard-API, findet Händler-Flips und Schnäppchen und rechnet aus, welche Rezepte sich lohnen.</p>
     <ol class="steps">
       <li class="${s1 ? "done" : ""}"><div><b>API-Zugang eintragen</b><span>${s1 ? "Erledigt." : 'Client ID und Secret unter <button class="ghost" data-act="settings" style="padding:2px 8px">Einstellungen</button>'}</span></div></li>
       <li class="${s2 ? "done" : ""}"><div><b>Spielstil und Auktionshaus wählen</b><span>Normal ist vorausgewählt. Jeder Spielstil hat Auktionshäuser für Allianz, Horde und Schwarzwasser.</span></div></li>
-      <li><div><b>Auktionen laden</b><span>Danach suchen, sortieren und Favoriten markieren.</span></div></li>
+      <li><div><b>Auktionen laden</b><span>Jeder Abruf wird gespeichert. Daraus entsteht der Marktwert der letzten 14 Tage.</span></div></li>
     </ol></div>`;
 }
 
+function renderTabs() {
+  $("tabs").innerHTML = Object.entries(VIEWS).map(([k, v]) =>
+    `<button role="tab" class="tab ${k === st.view ? "on" : ""}" aria-selected="${k === st.view}" data-view="${k}">${v.label}</button>`).join("");
+  const v = curView();
+  const note = st.view !== "browse" && ext.err ? `<div class="expr-err">${esc(ext.err)}</div>` : "";
+  $("viewbar").innerHTML = v.intro || v.controls ? `${v.intro ? `<p class="intro">${esc(v.intro)}</p>` : ""}${v.controls ? `<div class="ctrls">${v.controls()}</div>` : ""}${note}` : "";
+  $("viewbar").hidden = !$("viewbar").innerHTML;
+}
+
 function render(resolveNames = true) {
-  const has = st.idx.size > 0;
+  const has = st.idx.size > 0, v = curView();
   $("table").hidden = !has;
   renderOnboard();
+  const { k: sk, dir } = curSort();
+  $("thead").innerHTML = `<tr><th style="width:36px" aria-label="Favorit"></th>${v.cols.map((c) =>
+    `<th class="sort ${c.num ? "num" : ""} ${c.cls === "cat" ? "cat" : ""} ${c.k === sk ? "active" : ""}" data-k="${c.k}" data-dir="${c.k === sk ? (dir > 0 ? "↑" : "↓") : ""}" aria-sort="${c.k === sk ? (dir > 0 ? "ascending" : "descending") : "none"}">${c.label}</th>`).join("")}</tr>`;
   const list = has ? currentList() : [];
   const pages = Math.max(1, Math.ceil(list.length / PAGE));
   if (st.page >= pages) st.page = pages - 1;
   const slice = list.slice(st.page * PAGE, st.page * PAGE + PAGE);
-  $("rows").innerHTML = slice.length ? slice.map((e) => {
-    const info = st.names[e.key];
-    return `<tr data-k="${esc(e.key)}" class="${st.selected === e.key ? "sel" : ""}">
-      <td>${starHtml(e.key)}</td>
-      <td class="name">${nameHtml(e)}</td>
-      <td class="cat">${esc(info ? [info.c, info.s].filter(Boolean).join(", ") : "")}</td>
-      <td class="num">${money(isFinite(e.min) ? e.min : null)}</td>
-      <td class="num">${nf.format(e.qty)}</td>
-      <td class="num">${nf.format(e.n)}</td>
-      <td class="srcc src">${esc(e.src)}</td></tr>`;
-  }).join("") : (has ? `<tr><td colspan="7" class="notice">${st.query ? `Kein Item mit „${esc(st.query.trim())}“ im Auktionshaus. Anderen Begriff oder die Item-ID versuchen.` : $("onlyFav").checked ? "Noch keine Favoriten im Angebot. Markier Items mit dem Stern." : "Keine Einträge."}</td></tr>` : "");
+  const empty = st.query ? `Kein Treffer für „${esc(st.query.trim())}“. Anderen Begriff oder die Item-ID versuchen.`
+    : $("onlyFav").checked ? "Keine Favoriten in dieser Liste. Markier Items mit dem Stern."
+    : st.view === "browse" ? "Keine Einträge." : "Gerade nichts gefunden. Senk den Mindestgewinn oder lade später neu.";
+  $("rows").innerHTML = slice.length ? slice.map((r) => `<tr data-k="${esc(r.key)}" class="${st.selected === r.key ? "sel" : ""}">
+      <td>${starHtml(r.key)}</td>${v.cols.map((c) => `<td class="${c.num ? "num" : ""} ${c.cls || ""}">${c.html(r)}</td>`).join("")}</tr>`).join("")
+    : (has ? `<tr><td colspan="${v.cols.length + 1}" class="notice">${empty}</td></tr>` : "");
   $("pager").hidden = list.length <= PAGE;
-  $("pageInfo").textContent = `Seite ${st.page + 1} von ${pages}, ${nf.format(list.length)} Items`;
+  $("pageInfo").textContent = `Seite ${st.page + 1} von ${pages}, ${nf.format(list.length)} Einträge`;
   $("prev").disabled = st.page === 0; $("next").disabled = st.page >= pages - 1;
-  document.querySelectorAll("th.sort").forEach((th) => {
-    const on = th.dataset.k === st.sort.k;
-    th.classList.toggle("active", on);
-    th.dataset.dir = on ? (st.sort.dir > 0 ? "↑" : "↓") : "";
-    th.setAttribute("aria-sort", on ? (st.sort.dir > 0 ? "ascending" : "descending") : "none");
-  });
-  if (resolveNames) resolve(slice.map((e) => e.key));
+  if (resolveNames) resolve(slice.flatMap((r) => r.rc ? [r.key, ...r.rc.reag.map(([id]) => id)] : [r.key]));
   if (st.selected) renderDetail(false);
 }
+const nameHtml = (e) => itemName(e.key);
+const starHtml = (key) => `<button class="star ${st.fav.has(key) ? "on" : ""}" data-fav="${esc(key)}" aria-pressed="${st.fav.has(key)}" title="${st.fav.has(key) ? "Aus Favoriten entfernen" : "Zu Favoriten"}">★</button>`;
 
 function ladder(e) {
   const m = new Map();
@@ -586,20 +896,40 @@ function ladder(e) {
   return [...m.values()].sort((a, b) => (a.unit ?? Infinity) - (b.unit ?? Infinity));
 }
 
-function wowheadUrl(e) {
-  return e.kind === "pet" ? `https://www.wowhead.com/forever/de/battle-pet/${e.id}` : `https://www.wowhead.com/forever/de/item=${e.id}`;
+function wowheadUrl(key) {
+  return key.startsWith("p") ? `https://www.wowhead.com/forever/de/battle-pet/${key.slice(1)}` : `https://www.wowhead.com/forever/de/item=${key}`;
+}
+
+// Einstellpreis: günstigstes Angebot um 1 Kupfer unterbieten, aber nicht unter die Untergrenze
+// (Händlerpreis + 5 % bzw. 60 % vom Marktwert). Liegt die Konkurrenz darunter: zum Marktwert einstellen und warten.
+function postPrice(key) {
+  const mkt = market14(key), vs = vendorSell(key) || 0, low = minBuyout(key);
+  const floor = Math.max(vs / (1 - AH_CUT) * 1.05, mkt ? mkt * 0.6 : 0);
+  if (low == null) return mkt ? { p: Math.round(mkt * 1.2), why: "Kein Angebot vorhanden: 120 % vom Marktwert." } : null;
+  if (low - 1 >= floor) return { p: low - 1, why: "Günstigstes Angebot um 1 Kupfer unterboten." };
+  return { p: Math.round(Math.max(mkt || 0, floor)), why: "Konkurrenz liegt unter deiner Untergrenze: zum Marktwert einstellen und warten." };
+}
+
+function sparkline(key) {
+  const h = (st.hist?.get(key) || []).slice().sort((a, b) => a[0] - b[0]);
+  if (h.length < 2) return "";
+  const W = 360, H = 64, t0 = h[0][0], t1 = h[h.length - 1][0] || t0 + 1, vals = h.map((x) => x[1]);
+  const lo = Math.min(...vals), hi = Math.max(...vals) || 1, span = hi - lo || 1;
+  const pts = h.map(([t, v]) => `${((t - t0) / (t1 - t0 || 1) * (W - 8) + 4).toFixed(1)},${(H - 6 - (v - lo) / span * (H - 12)).toFixed(1)}`).join(" ");
+  return `<svg class="spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Marktwert-Verlauf"><polyline points="${pts}" fill="none" stroke="#f0bf4c" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>
+    <div class="spark-legend"><span>${new Date(t0).toLocaleDateString("de-DE")}</span><span>${money(lo)} bis ${money(hi)}</span><span>${new Date(t1).toLocaleDateString("de-DE")}</span></div>`;
 }
 
 function renderDetail(fetchIfNeeded = true) {
-  const e = st.idx.get(st.selected);
-  const box = $("detail");
-  if (!e) {
-    box.innerHTML = `<div class="d-empty">${st.idx.size ? "Wähl ein Item in der Liste, um Preisstufen und Kaufrechner zu sehen." : "Hier erscheinen Details zum gewählten Item."}</div>`;
+  const key = st.selected, box = $("detail");
+  if (!key) {
+    box.innerHTML = `<div class="d-empty">${st.idx.size ? "Wähl ein Item in der Liste, um Preisquellen, Verlauf und Kaufrechner zu sehen." : "Hier erscheinen Details zum gewählten Item."}</div>`;
     return;
   }
-  const info = st.names[e.key];
-  if (!info && fetchIfNeeded) resolve([e.key]);
-  const lad = ladder(e);
+  const e = st.idx.get(key), info = st.names[key];
+  const recs = (ext.byProduct.get(key) || []).map((i) => ext.recipes[i]);
+  if (fetchIfNeeded) resolve([key, ...recs.flatMap((rc) => rc.reag.map(([id]) => id))]);
+  const lad = e ? ladder(e) : [];
   let cum = 0, cumCost = 0;
   const rows = lad.slice(0, 300).map((g) => {
     cum += g.q; if (g.unit != null) cumCost += g.unit * g.q;
@@ -608,23 +938,43 @@ function renderDetail(fetchIfNeeded = true) {
       <td class="num">${money(g.unit != null ? cumCost : null)}</td></tr>${extra ? `<tr><td colspan="4" class="info">${extra}</td></tr>` : ""}`;
   }).join("");
   const sub = info ? [info.c, info.s, info.l ? "Stufe " + info.l : ""].filter(Boolean).join(", ") : "";
+  const days = histDays(key), pp = postPrice(key);
+  const src = [
+    ["Mindestpreis", minBuyout(key), "minbuyout"],
+    ["Marktwert jetzt", marketNow(e), "markt"],
+    [`Marktwert ${days > 1 ? days + " Tage" : "(noch kein Verlauf)"}`, market14(key), "markt14"],
+    ["Händler zahlt", vendorSell(key), "haendler"],
+    ["Händler verkauft", vendorBuy(key), "vendorbuy"],
+    ["Herstellungskosten", craftCost(key), "herstellung"],
+  ];
+  const recipeHtml = recs.map((rc) => {
+    const c = recipeCost(rc);
+    return `<div class="recipe"><div class="recipe-head">${esc(PROF_DE[rc.prof] || rc.prof)} ${rc.skill || ""}${rc.yield !== 1 ? `, ergibt ${rc.yield} Stück` : ""}<b>${money(c.total)}</b></div>
+      <table class="ladder"><tbody>${c.parts.map(([id, n, p]) => `<tr><td class="name">${n}× ${itemName(id)}</td><td class="num">${money(p)}</td><td class="num">${money(p == null ? null : p * n)}</td></tr>`).join("")}</tbody></table></div>`;
+  }).join("");
   box.innerHTML = `
-    <div class="d-head"><h2 class="d-name">${nameHtml(e)}</h2>${starHtml(e.key)}</div>
+    <div class="d-head"><h2 class="d-name">${itemName(key)}</h2>${starHtml(key)}</div>
     <div class="d-sub">${esc(sub)}</div>
-    <div class="d-sub"><a href="${wowheadUrl(e)}" target="_blank" rel="noopener">Auf Wowhead ansehen</a>ID ${e.id}, ${esc(e.src)}</div>
-    <div class="hero-price">${money(isFinite(e.min) ? e.min : null)}</div>
+    <div class="d-sub"><a href="${wowheadUrl(key)}" target="_blank" rel="noopener">Auf Wowhead ansehen</a>ID ${esc(key.replace(/^p/, ""))}${e ? ", " + esc(e.src) : ", gerade nicht im Angebot"}</div>
+    <div class="hero-price">${money(minBuyout(key))}</div>
     <div class="hero-label">günstigster Preis pro Stück</div>
-    <div class="facts">
+    ${e ? `<div class="facts">
       <div><b>${nf.format(e.qty)}</b><span>Stück im Angebot</span></div>
       <div><b>${nf.format(e.n)}</b><span>Auktionen</span></div>
       <div><b>${nf.format(lad.length)}</b><span>Preisstufen</span></div>
-    </div>
-    <h3 class="d-sec">Was kostet eine bestimmte Menge?</h3>
+    </div>` : ""}
+    <h3 class="d-sec">Preisquellen</h3>
+    <table class="ladder sources"><tbody>${src.map(([l, v, n]) => `<tr><td>${l}<span class="src-name">${n}</span></td><td class="num">${money(v)}</td></tr>`).join("")}</tbody></table>
+    ${sparkline(key)}
+    ${pp ? `<h3 class="d-sec">Einstellpreis</h3><div class="post"><b>${money(pp.p)}</b><small>${esc(pp.why)}</small></div>` : ""}
+    ${recipeHtml ? `<h3 class="d-sec">Herstellung</h3>${recipeHtml}` : ""}
+    ${e ? `<h3 class="d-sec">Was kostet eine bestimmte Menge?</h3>
     <div class="calc"><label class="field"><input id="calcN" type="number" min="1" value="${Math.min(e.qty, 20)}" aria-label="Stückzahl"><span>Stück</span></label><div id="calcOut" class="calc-out"></div></div>
     <h3 class="d-sec">Preisstufen</h3>
     <table class="ladder"><thead><tr><th class="num">Preis / Stück</th><th class="num">Menge</th><th class="num">Summe Menge</th><th class="num">Summe Kosten</th></tr></thead>
     <tbody>${rows}</tbody></table>
-    ${lad.length > 300 ? `<div class="more">Und ${nf.format(lad.length - 300)} weitere Preisstufen.</div>` : ""}`;
+    ${lad.length > 300 ? `<div class="more">Und ${nf.format(lad.length - 300)} weitere Preisstufen.</div>` : ""}` : ""}`;
+  if (!e) return;
   const calc = () => {
     let need = Math.max(0, parseInt($("calcN").value, 10) || 0), cost = 0, maxU = null, got = 0;
     for (const g of lad) {
@@ -676,13 +1026,22 @@ $("q").addEventListener("input", () => { clearTimeout(qT); qT = setTimeout(() =>
 $("onlyFav").onchange = () => { st.page = 0; render(); };
 $("prev").onclick = () => { st.page--; render(); $("listWrap").scrollTop = 0; };
 $("next").onclick = () => { st.page++; render(); $("listWrap").scrollTop = 0; };
-document.querySelectorAll("th.sort").forEach((th) => th.addEventListener("click", () => {
-  const k = th.dataset.k;
-  st.sort = st.sort.k === k ? { k, dir: -st.sort.dir } : { k, dir: k === "name" || k === "min" ? 1 : -1 };
-  st.page = 0; render();
-}));
+document.addEventListener("change", (ev) => {
+  const t = ev.target;
+  if (t.dataset.tool) { tools[t.dataset.tool] = t.value; saveTools(); st.page = 0; render(); }
+  else if (t.dataset.expr) { setExpr(t.dataset.expr, t.value); renderTabs(); st.page = 0; render(); }
+});
+document.addEventListener("keydown", (ev) => { if (ev.key === "Enter" && ev.target.dataset?.expr) ev.target.dispatchEvent(new Event("change", { bubbles: true })); });
 document.addEventListener("click", (ev) => {
   if (ev.target.closest('[data-act="settings"]')) { openSettings(); return; }
+  const th = ev.target.closest("#thead th.sort");
+  if (th) {
+    const k = th.dataset.k, cur = curSort();
+    st.sorts[st.view] = cur.k === k ? { k, dir: -cur.dir } : { k, dir: ["name", "min", "pct", "cost"].includes(k) ? 1 : -1 };
+    st.page = 0; render(); return;
+  }
+  const tab = ev.target.closest("[data-view]");
+  if (tab) { st.view = tab.dataset.view; localStorage.setItem("wowah.view", st.view); st.page = 0; renderTabs(); render(); return; }
   const fav = ev.target.closest("[data-fav]");
   if (fav) {
     const k = fav.dataset.fav;
@@ -696,12 +1055,12 @@ document.addEventListener("click", (ev) => {
 
 /* ---------- Start ---------- */
 async function init() {
-  applyCfgUi(); renderOnboard(); renderDetail();
+  applyCfgUi(); renderTabs(); renderOnboard(); renderDetail();
   if (!st.cfg.id || !st.cfg.secret) { setStatusText("Noch kein API-Zugang eingetragen."); return; }
   try { await loadRulesets(); }
   catch (e) { setStatusText(e.message, true); }
 }
-loadNames(); render(); init();
+loadNames(); renderTabs(); render(); loadExtData().then(() => { renderTabs(); render(false); }); init();
 </script>
 </body>
 </html>
