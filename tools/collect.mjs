@@ -2,7 +2,7 @@
 // Wie bei TSM ruft nur der Server die Blizzard-API ab, mit dem Zugang aus den Repo-Secrets.
 // Ergebnis in OUT_DIR (wird mit der Website veröffentlicht):
 //   index.json                 Spielstile, Auktionshäuser, Stand
-//   ah-<spielstil>-<fraktion>.json   Aktuelle Angebote pro Item als Preisstufen (alliance | horde)
+//   ah-<spielstil>-<fraktion>.json   Aktuelle Angebote pro Item als Preisstufen (alliance | horde, je ein Blizzard-Haus)
 //   hist-<spielstil>-<fraktion>.json Verlauf: 24 Stunden stündlich, 14 Tage als Tagesmittel
 //   names-de_DE.json           Deutsche Itemnamen, Qualität, Kategorie
 // Der bisherige Stand wird vor dem Lauf von der veröffentlichten Website geladen (PREV_URL).
@@ -75,7 +75,7 @@ function finish(items) {
 
 // Verlauf: { v, t, days: { "YYYY-MM-DD": { key: [summeMarkt, anzahl, min, summeMenge] } }, hours: [[t, { key: [markt, min, menge] }]] }
 function update(state, t, snap) {
-  state ||= { v: 1, t: 0, days: {}, hours: [] };
+  state ||= { v: 2, t: 0, days: {}, hours: [] };
   if (t <= state.t) return state;
   const d = new Date(t).toISOString().slice(0, 10), day = (state.days[d] ||= {});
   for (const [k, [m, mn, q]] of Object.entries(snap)) {
@@ -138,17 +138,27 @@ const index = { region: REGION, locale: LOCALE, updated: new Date().toISOString(
 const names = (await prev(`names-${LOCALE}.json`)) || {};
 const seen = new Set();
 let failed = 0;
-// Blizzard liefert pro Fraktion mehrere Häuser; Tim fasst sie zu "Allianz" und "Horde" zusammen.
-// Die neutralen Häuser (Schwarzmeerräuber) werden nicht abgerufen.
-const FACTIONS = [["alliance", "Allianz", /alliance|allianz/i], ["horde", "Horde", /horde/i]];
+// Die API ignoriert den Spielstil im Pfad und liefert immer alle 15 Häuser der Region.
+// Welches Haus zu welchem Spielstil gehört, sagt Blizzard nicht. Zuordnung wie bei
+// housejester/wow-forever-market (houses.csv, per Abgleich mit den TSM-Dateien je Spielstil
+// und Fraktion ermittelt). Pro Spielstil gibt es genau ein Allianz-, ein Horde- und ein
+// neutrales Haus (Schwarzmeerräuber); 112/115/118 sind leer (vermutlich Hardcore).
+// Überschreibbar mit HOUSE_MAP als JSON, z. B. {"2":{"alliance":111,"horde":114}}.
+const HOUSE_MAP = JSON.parse(env("HOUSE_MAP", "null")) || {
+  1: { alliance: 110, horde: 113 },  // PvP
+  2: { alliance: 111, horde: 114 },  // Normal
+  3: { alliance: 119, horde: 120 },  // Rollenspiel
+  15: { alliance: 123, horde: 124 }, // Rollenspiel-PvP
+};
+const FACTIONS = [["alliance", "Allianz"], ["horde", "Horde"]];
 for (const rs of rulesets) {
   const houses = arr((await api(`/data/wow/ruleset/${rs.id}/auctions/`)).data.auctions ?? []);
   const entry = { id: rs.id, name: loc(rs.name) || nameEn(rs.name) || `Spielstil ${rs.id}`, houses: [] };
-  for (const [fid, fname, re] of FACTIONS) {
-    const parts = houses.filter((h) => re.test(nameEn(h.name)) || re.test(loc(h.name))).map((h) => h.id).sort((a, b) => a - b);
+  for (const [fid, fname] of FACTIONS) {
+    const hid0 = HOUSE_MAP[rs.id]?.[fid], parts = houses.some((h) => h.id === hid0) ? [hid0] : [];
     const tag = `${rs.id}-${fid}`;
     try {
-      if (!parts.length) throw new Error("keine Häuser dieser Fraktion gefunden");
+      if (!parts.length) throw new Error(`Haus ${hid0 ?? "?"} für Spielstil ${rs.id} nicht in der Hausliste`);
       const items = {}; let na = 0, nc = 0, t = 0;
       for (const hid of parts) {
         const base = `/data/wow/ruleset/${rs.id}/auctions/${hid}`;
@@ -162,18 +172,19 @@ for (const rs of rulesets) {
       const { out, snap } = finish(items);
       Object.keys(out).forEach((k) => seen.add(k));
       writeFileSync(`${OUT}/ah-${tag}.json`, JSON.stringify({ t, auctions: na, commodities: nc, parts, items: out }));
-      const hist = update(await prev(`hist-${tag}.json`), t, snap);
+      const ph0 = await prev(`hist-${tag}.json`);
+      const hist = update(ph0?.v === 2 ? ph0 : null, t, snap); // v1 stammte aus der falschen Zusammenlegung aller Spielstile
       writeFileSync(`${OUT}/hist-${tag}.json`, JSON.stringify(hist));
       entry.houses.push({ id: fid, name: fname, parts, t, auctions: na, commodities: nc, items: Object.keys(out).length, days: Object.keys(hist.days).length });
       console.log(`${tag} (${parts.join(", ")}): ${na} Auktionen, ${nc} Handelswaren, ${Object.keys(out).length} Items`);
     } catch (e) {
-      // Fehlt ein Teilhaus, wäre die Summe verfälscht: letzten veröffentlichten Stand behalten
+      // Letzten veröffentlichten Stand behalten (nicht den aus der früheren Zusammenlegung)
       failed++; console.error(`${tag}: ${e.message}`);
       const pa = await prev(`ah-${tag}.json`), ph = await prev(`hist-${tag}.json`);
-      if (pa) {
+      if (pa?.parts?.length === 1) {
         writeFileSync(`${OUT}/ah-${tag}.json`, JSON.stringify(pa)); if (ph) writeFileSync(`${OUT}/hist-${tag}.json`, JSON.stringify(ph));
         Object.keys(pa.items).forEach((k) => seen.add(k));
-        entry.houses.push({ id: fid, name: fname, parts: pa.parts || parts, t: pa.t, auctions: pa.auctions, commodities: pa.commodities, items: Object.keys(pa.items).length, days: ph ? Object.keys(ph.days).length : 0, stale: true });
+        entry.houses.push({ id: fid, name: fname, parts: pa.parts, t: pa.t, auctions: pa.auctions, commodities: pa.commodities, items: Object.keys(pa.items).length, days: ph ? Object.keys(ph.days).length : 0, stale: true });
       }
     }
   }

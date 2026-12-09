@@ -1,6 +1,6 @@
 # Tim – Time is Money
 
-Auktionshaus-Browser für **WoW Forever**, ohne Login. Wie bei TradeSkillMaster ruft nur der Server die Blizzard-API ab: Eine GitHub Action holt stündlich alle Auktionshäuser, fasst sie zu Allianz und Horde zusammen, berechnet Marktwerte und Verlauf und veröffentlicht sie zusammen mit der Website unter https://tim.starbane.de. Besucher brauchen keinen eigenen API-Zugang.
+Auktionshaus-Browser für **WoW Forever**, ohne Login. Wie bei TradeSkillMaster ruft nur der Server die Blizzard-API ab: Eine GitHub Action holt stündlich das Allianz- und das Horde-Auktionshaus des gewählten Spielstils, berechnet Marktwerte und Verlauf und veröffentlicht sie zusammen mit der Website unter https://tim.starbane.de. Besucher brauchen keinen eigenen API-Zugang.
 
 ## Funktionen
 
@@ -37,3 +37,16 @@ Veröffentlichte Dateien unter `data/live/`: `index.json` (Spielstile, Häuser, 
 - Auktionen und deutsche Itemnamen: Blizzard Game Data API (`dynamic-forever-*`, `static-forever-*`, ersatzweise `static-classic1x-*`). Die Forever-Endpunkte sind von Blizzard noch nicht offiziell dokumentiert und können sich ändern.
 - Händlerpreise, Rezepte, englische Itemnamen (`data/vendor.json`, `data/recipes.json`, `data/names-en.json`): aus den Spieldateien (DB2) des WoW-Forever-Builds über [wago.tools](https://wago.tools).
 - Lückenfüller (`data/base-vendor.json`): [wow-classic-items](https://github.com/Nakroma/wow-classic-items) 2.0.1, MIT-Lizenz, Stand 2022, für Items, die im Forever-Build fehlen, und für die Liste, welche Items Händler verkaufen.
+
+## Auktionshäuser in WoW Forever
+
+Forever hat keine Realms: Pro Region und Spielstil gibt es genau drei Auktionshäuser (Allianz, Horde, neutral bei den Schwarzmeerräubern). Die Blizzard-API ignoriert den Spielstil im Pfad und liefert immer alle 15 Häuser der Region, ohne zu sagen, welches zu welchem Spielstil gehört. Tim nutzt die Zuordnung aus [housejester/wow-forever-market](https://github.com/housejester/wow-forever-market) (`houses.csv`, per Abgleich mit TSMs Dateien je Spielstil und Fraktion ermittelt):
+
+| Spielstil | Allianz | Horde | Neutral |
+|---|---|---|---|
+| PvP (1) | 110 | 113 | 116 |
+| Normal (2) | 111 | 114 | 117 |
+| Rollenspiel (3) | 119 | 120 | 121 |
+| Rollenspiel-PvP (15) | 123 | 124 | 125 |
+
+112/115/118 sind leer. Die Zuordnung wurde für US ermittelt; für EU wird dieselbe angenommen. Abweichungen lassen sich mit der Variable `TIM_HOUSE_MAP` (JSON, z. B. `{"2":{"alliance":111,"horde":114}}`) korrigieren, ohne Code zu ändern.

@@ -282,7 +282,7 @@ function fillHouses() {
   const rs = curRuleset(), sel = $("ahSel"), last = localStorage.getItem(prefKey("house"));
   const order = { alliance: 0, horde: 1 };
   const houses = (rs?.houses || []).slice().sort((a, b) => (order[a.id] ?? 9) - (order[b.id] ?? 9) || a.name.localeCompare(b.name));
-  sel.innerHTML = houses.map((h) => `<option value="${h.id}" title="${h.parts ? "Zusammengefasst aus Blizzard-Häusern " + h.parts.join(", ") : ""}">${esc(h.name)}${h.items ? "" : ", leer"}</option>`).join("");
+  sel.innerHTML = houses.map((h) => `<option value="${h.id}" title="${h.parts ? "Blizzard-Haus " + h.parts.join(", ") : ""}">${esc(h.name)}${h.items ? "" : ", leer"}</option>`).join("");
   sel.value = houses.some((h) => String(h.id) === last) ? last : String(houses[0]?.id ?? "");
 }
 
@@ -339,13 +339,13 @@ function showMeta() {
   const age = Math.max(0, Math.round((Date.now() - h.t) / 60000));
   const chips = [
     `<span class="chip">${esc(st.index.region.toUpperCase())} ${esc(rulesetName())}</span>`,
-    `<span class="chip"${h.parts ? ` title="Zusammengefasst aus Blizzard-Häusern ${h.parts.join(", ")}"` : ""}>${esc(h.name || "")}${h.parts?.length > 1 ? ` (${h.parts.length} Häuser)` : ""}</span>`,
+    `<span class="chip"${h.parts ? ` title="Blizzard-Haus ${h.parts.join(", ")}"` : ""}>${esc(h.name || "")}</span>`,
     `<span class="chip">${nf.format(st.idx.size)} Items</span>`,
     `<span class="chip">${nf.format(h.auctions || 0)} Auktionen, ${nf.format(h.commodities || 0)} Handelswaren</span>`,
     `<span class="age" title="Tim holt die Daten stündlich von Blizzard">${ageRing(age)}Stand ${new Date(h.t).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })}, vor ${age} Min.</span>`,
   ];
   if (st.histDays) chips.push(`<span class="chip" title="Marktwert-Verlauf, maximal 14 Tage">Verlauf: ${st.histDays} ${st.histDays === 1 ? "Tag" : "Tage"}</span>`);
-  if (h.stale) chips.push('<span class="chip" title="Beim letzten Abruf war Blizzard für ein Haus dieser Fraktion nicht erreichbar">älterer Stand</span>');
+  if (h.stale) chips.push('<span class="chip" title="Beim letzten Abruf war Blizzard für dieses Haus nicht erreichbar">älterer Stand</span>');
   if (!st.idx.size) chips.push("<span>Für diese Fraktion gibt es gerade keine Angebote.</span>");
   setStatus(chips.join(""));
 }

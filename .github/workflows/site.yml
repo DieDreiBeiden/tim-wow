@@ -43,6 +43,7 @@ jobs:
           RULESETS: ${{ vars.TIM_RULESETS || 'Normal' }}
           PREV_URL: ${{ vars.TIM_SITE_URL || 'https://tim.starbane.de' }}/data/live
           OUT_DIR: _site/data/live
+          HOUSE_MAP: ${{ vars.TIM_HOUSE_MAP }}
         run: node tools/collect.mjs
 
       - uses: actions/upload-pages-artifact@v3
