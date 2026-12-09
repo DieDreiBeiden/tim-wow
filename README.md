@@ -20,7 +20,7 @@ Auktionshaus-Browser für **WoW Forever**, ohne Login ins Spiel. Tim liest die A
 - Marktwert: aktueller Wert aus den günstigsten 15–30 % des Angebots und 14-Tage-Wert aus gespeicherten Abrufen (letzte 3 Tage zählen dreifach). Der Verlauf liegt im Browser (IndexedDB) und wächst mit jedem Abruf.
 - Händler-Flips: Auktionen unter dem Händler-Ankaufspreis
 - Schnäppchen: Angebote unter einem frei definierbaren Höchstpreis, z. B. `80% markt14`
-- Handwerk: Materialkosten, Verkaufswert und Gewinn für Classic-Rezepte
+- Handwerk: Materialkosten, Verkaufswert und Gewinn für alle Rezepte des Forever-Builds
 - Detailansicht: alle Preisquellen, Preisverlauf, Einstellpreis-Empfehlung, Rezept mit Materialpreisen
 
 ## Stündlicher Preisverlauf (GitHub Action)
@@ -41,9 +41,10 @@ Beispiele: `min(vendorbuy, markt14)`, `max(5g, 2 * haendler)`.
 - Blizzard aktualisiert die Auktionsdaten etwa einmal pro Stunde.
 - Client ID und Secret werden nur an `oauth.battle.net` und `*.api.blizzard.com` gesendet. Das Secret wird im `localStorage` des Browsers gespeichert, sofern „Secret speichern“ aktiv ist.
 - WoW Forever hat keine Realms. Die API-Endpunkte (`dynamic-forever-*`, `/data/wow/ruleset/...`) sind von Blizzard noch nicht offiziell dokumentiert und können sich ändern.
-- Fehlen Items in `static-forever-*`, nimmt Tim Namen aus den Classic-Era-Daten.
+- Fehlen Items in `static-forever-*`, nimmt Tim Namen aus den Classic-Era-Daten, sonst den englischen Namen aus den Spieldateien.
 
 ## Datenquellen
 
 - Auktionen, Itemnamen: Blizzard Game Data API (`dynamic-forever-*`, `static-forever-*`, ersatzweise `static-classic1x-*`)
-- Händlerpreise und Rezepte (`data/`): [wow-classic-items](https://github.com/Nakroma/wow-classic-items) 2.0.1, MIT-Lizenz, Stand 2022. Werte aus Classic; von Blizzard in Forever geänderte Händlerpreise und neue Forever-Rezepte sind nicht enthalten.
+- Händlerpreise, Rezepte, englische Itemnamen (`data/vendor.json`, `data/recipes.json`, `data/names-en.json`): aus den Spieldateien (DB2) des WoW-Forever-Builds über [wago.tools](https://wago.tools), erzeugt mit `node tools/gamedata.mjs`. Bei einem neuen Build erneut ausführen und committen.
+- Lückenfüller (`data/base-vendor.json`): [wow-classic-items](https://github.com/Nakroma/wow-classic-items) 2.0.1, MIT-Lizenz, Stand 2022, für Items, die im Forever-Build fehlen. Auch die Liste, welche Items Händler verkaufen, stammt von dort, weil die Spieldateien das nicht enthalten.

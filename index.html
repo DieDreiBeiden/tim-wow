@@ -485,7 +485,9 @@ async function fetchInfo(key) {
       ? { n: loc(data.name), q: e?.petQ || "COMMON", c: "Haustier", s: loc(data.battle_pet_type?.name) }
       : { n: loc(data.name), q: data.quality?.type, c: loc(data.item_class?.name), s: loc(data.item_subclass?.name), l: data.level, v: data.sell_price || undefined };
   } catch (err) {
-    if (err.status === 404) st.names[key] = { n: `#${id} (unbekannt)`, q: "POOR", c: "", s: "" };
+    const en = ext.namesEn[id];
+    if (err.status === 404) st.names[key] = en ? { n: en[0], q: ["POOR", "COMMON", "UNCOMMON", "RARE", "EPIC", "LEGENDARY", "ARTIFACT", "HEIRLOOM"][en[1]] || "COMMON", c: "", s: "" }
+      : { n: `#${id} (unbekannt)`, q: "POOR", c: "", s: "" };
     else throw err;
   }
 }
@@ -534,12 +536,12 @@ async function runSearch() {
 const PROF_DE = { Blacksmithing: "Schmiedekunst", Tailoring: "Schneiderei", Leatherworking: "Lederverarbeitung", Engineering: "Ingenieurskunst",
   Alchemy: "Alchemie", Cooking: "Kochkunst", Enchanting: "Verzauberkunst", Mining: "Bergbau", "First Aid": "Erste Hilfe" };
 const AH_CUT = 0.05; // Auktionshausgebühr auf Verkäufe (Classic: 5 %)
-const ext = { vendor: null, recipes: [], byProduct: new Map(), err: null };
+const ext = { vendor: null, recipes: [], byProduct: new Map(), namesEn: {}, meta: null, err: null };
 
 async function loadExtData() {
   try {
-    const [v, r] = await Promise.all(["data/vendor.json", "data/recipes.json"].map((u) => fetch(u).then((x) => { if (!x.ok) throw new Error(u); return x.json(); })));
-    ext.vendor = v;
+    const [v, r, n, m] = await Promise.all(["data/vendor.json", "data/recipes.json", "data/names-en.json", "data/gamedata.json"].map((u) => fetch(u).then((x) => { if (!x.ok) throw new Error(u); return x.json(); })));
+    ext.vendor = v; ext.namesEn = n; ext.meta = m;
     ext.recipes = r.recipes.map(([p, prof, skill, a, b, reag]) => ({ p: String(p), prof, skill, yield: (a + b) / 2, reag: reag.map(([id, n]) => [String(id), n]) }));
     for (const [i, rc] of ext.recipes.entries()) { if (!ext.byProduct.has(rc.p)) ext.byProduct.set(rc.p, []); ext.byProduct.get(rc.p).push(i); }
   } catch (e) { ext.err = "Händlerpreise und Rezepte konnten nicht geladen werden. Diese Funktionen gehen nur über die Website (tim.starbane.de), nicht als lokal geöffnete Datei."; }
@@ -803,7 +805,7 @@ const VIEWS = {
   },
   craft: {
     label: "Handwerk",
-    intro: "Gewinn pro Herstellung: Verkaufswert abzüglich 5 % Auktionsgebühr minus Materialkosten. Rezepte aus Classic, neue Forever-Rezepte fehlen.",
+    get intro() { return `Gewinn pro Herstellung: Verkaufswert abzüglich 5 % Auktionsgebühr minus Materialkosten. Rezepte und Händlerpreise aus den Spieldateien${ext.meta ? ` (Forever-Build ${ext.meta.build})` : ""}.`; },
     sort: { k: "profit", dir: -1 },
     controls: () => `<label class="field small-field"><span>Beruf</span><select data-tool="prof"><option value="">Alle</option>${Object.entries(PROF_DE).map(([k, v]) => `<option value="${k}" ${tools.prof === k ? "selected" : ""}>${v}</option>`).join("")}</select></label>
       ${exprField("mat", "Materialpreis")}${exprField("value", "Verkaufswert")}
