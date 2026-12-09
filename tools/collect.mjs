@@ -133,6 +133,12 @@ const wanted = RULESETS.split(",").map((s) => s.trim().toLowerCase());
 // ohne locale: Namen kommen in allen Sprachen, damit "Normal" auch englisch passt
 const rsIndex = (await api("/data/wow/ruleset/index")).data;
 const allRs = arr(rsIndex.rulesets ?? rsIndex);
+// Der Index liefert nur IDs: Namen aus /data/wow/ruleset/{id} nachladen
+for (const r of allRs) {
+  if (r.name) continue;
+  try { Object.assign(r, (await api(`/data/wow/ruleset/${r.id}`)).data, { id: r.id }); }
+  catch (e) { console.log(`Spielstil ${r.id}: ${e.message}`); }
+}
 const rsNames = (r) => [String(r.id), nameEn(r.name), loc(r.name), r.type?.type, nameEn(r.type?.name), loc(r.type?.name)]
   .filter(Boolean).map((x) => String(x).toLowerCase());
 const rulesets = allRs.filter((r) => rsNames(r).some((n) => wanted.includes(n)));
