@@ -5,6 +5,7 @@
 //   ah-<spielstil>-<fraktion>.json   Aktuelle Angebote pro Item als Preisstufen (alliance | horde, je ein Blizzard-Haus)
 //   hist-<spielstil>-<fraktion>.json Verlauf: 24 Stunden stündlich, 14 Tage als Tagesmittel
 //   names-de_DE.json, names-en_US.json  Itemnamen, Qualität, Kategorie auf Deutsch und Englisch
+//   tt-<0..63>.json            Item-Tooltips (Deutsch und Englisch), verteilt nach Item-ID % 64
 // Der bisherige Stand wird vor dem Lauf von der veröffentlichten Website geladen (PREV_URL).
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from "node:fs";
 import "../market.js";
@@ -89,14 +90,47 @@ function update(state, t, snap) {
   return state;
 }
 
+// ---------- Tooltips ----------
+// Aus preview_item der Item-API: Zeilen [links, farbe, rechts?] je Sprache, dazu Händlerpreis.
+// farbe: "q:<QUALITÄT>" für den Namen, sonst Hex-Farbe ("ffffff" weiß, "1eff00" grün, "ffd100" gold, "9d9d9d" grau).
+const TT_BUCKETS = 64;
+const ttBucket = (k) => (k.startsWith("p") ? 0 : +k) % TT_BUCKETS;
+const hex = (c) => c && c.r != null ? [c.r, c.g, c.b].map((x) => Math.round(+x).toString(16).padStart(2, "0")).join("") : "";
+function tooltip(data, tr) {
+  const p = data.preview_item || {}, L = [], ds = (o) => o == null ? "" : tr(o.display_string ?? o.display?.display_string ?? o);
+  const add = (left, color = "ffffff", right = "") => { if (left) L.push(right ? [left, color, right] : [left, color]); };
+  add(tr(p.name ?? data.name), "q:" + (p.quality?.type || data.quality?.type || "COMMON"));
+  add(tr(p.binding?.name));
+  if (p.unique_equipped) add(tr(p.unique_equipped));
+  if (p.container_slots) add(ds(p.container_slots));
+  if (p.inventory_type && p.inventory_type.type !== "NON_EQUIP")
+    add(tr(p.inventory_type.name), "ffffff", p.is_subclass_hidden ? "" : tr(p.item_subclass?.name ?? data.item_subclass?.name));
+  if (p.weapon) { add(ds(p.weapon.damage), "ffffff", ds(p.weapon.attack_speed)); add(ds(p.weapon.dps)); }
+  if (p.armor) add(ds(p.armor));
+  if (p.shield_block) add(ds(p.shield_block));
+  for (const st of p.stats || []) add(ds(st), hex(st.display?.color) || (st.is_equip_bonus ? "1eff00" : "ffffff"));
+  if (p.durability) add(ds(p.durability));
+  for (const r of Object.values(p.requirements || {})) add(ds(r), hex(r?.display?.color) || "ffffff");
+  for (const sp of p.spells || []) add(tr(sp.description), hex(sp.display_color) || "1eff00");
+  if (p.charges) add(ds(p.charges));
+  if (p.description) add(`"${tr(p.description)}"`, "ffd100");
+  if (p.set) {
+    add(ds(p.set), "ffd100");
+    for (const it of p.set.items || []) add("  " + tr(it.item?.name), it.is_equipped ? "ffff98" : "9d9d9d");
+    for (const ef of p.set.effects || []) add(ds(ef), ef.is_active ? "1eff00" : "9d9d9d");
+  }
+  return L;
+}
+
 // ---------- Itemnamen ----------
 // Ohne locale-Parameter liefert Blizzard alle Sprachen auf einmal: ein Abruf füllt Deutsch und Englisch.
-async function resolveNames(keys, names, namesEn) {
+async function resolveNames(keys, names, namesEn, tt) {
   const enFile = new URL("../data/names-en.json", import.meta.url);
   const en = existsSync(enFile) ? JSON.parse(readFileSync(enFile)) : {};
   const Q = ["POOR", "COMMON", "UNCOMMON", "RARE", "EPIC", "LEGENDARY", "ARTIFACT", "HEIRLOOM"];
   const de = (n) => n == null ? "" : typeof n === "string" ? n : (n.de_DE ?? n.en_US ?? n.en_GB ?? "");
-  const todo = [...keys].filter((k) => !names[k] || !namesEn[k]).slice(0, NAME_LIMIT);
+  const todo = [...keys].filter((k) => !names[k] || !namesEn[k] || (!k.startsWith("p") && !tt[ttBucket(k)][k])).slice(0, NAME_LIMIT);
+  let sample = false;
   let i = 0, ok = 0;
   const one = async (k) => {
     const pet = k.startsWith("p"), id = pet ? k.slice(1) : k;
@@ -107,9 +141,16 @@ async function resolveNames(keys, names, namesEn) {
       for (const [out, tr, petLabel] of [[names, de, "Haustier"], [namesEn, nameEn, "Battle Pet"]])
         out[k] = pet ? [tr(data.name), "COMMON", petLabel, tr(data.battle_pet_type?.name)]
           : [tr(data.name), data.quality?.type || "COMMON", tr(data.item_class?.name), tr(data.item_subclass?.name)];
+      if (!pet) {
+        tt[ttBucket(k)][k] = [tooltip(data, de), tooltip(data, nameEn), data.sell_price ?? data.preview_item?.sell_price?.value ?? 0, data.level ?? 0];
+        if (!sample && data.preview_item?.stats) { sample = true; console.log("Beispiel preview_item:", JSON.stringify(data.preview_item).slice(0, 3000)); }
+      }
       ok++;
     } catch (e) {
-      if (e.status === 404) names[k] = namesEn[k] = en[id] ? [en[id][0], Q[en[id][1]] || "COMMON", "", ""] : [`Item ${id}`, "POOR", "", ""];
+      if (e.status === 404) {
+        names[k] = namesEn[k] = en[id] ? [en[id][0], Q[en[id][1]] || "COMMON", "", ""] : [`Item ${id}`, "POOR", "", ""];
+        if (!pet) tt[ttBucket(k)][k] = 0; // nicht in der API: kein erneuter Versuch
+      }
     }
   };
   await Promise.all(Array.from({ length: 10 }, async () => { while (i < todo.length) await one(todo[i++]); }));
@@ -193,7 +234,9 @@ for (const rs of rulesets) {
   }
   index.rulesets.push(entry);
 }
-const nr = await resolveNames(seen, names, namesEn);
+const tt = await Promise.all(Array.from({ length: TT_BUCKETS }, async (_, b) => (await prev(`tt-${b}.json`)) || {}));
+const nr = await resolveNames(seen, names, namesEn, tt);
+tt.forEach((b, i) => writeFileSync(`${OUT}/tt-${i}.json`, JSON.stringify(b)));
 writeFileSync(`${OUT}/names-de_DE.json`, JSON.stringify(names));
 writeFileSync(`${OUT}/names-en_US.json`, JSON.stringify(namesEn));
 writeFileSync(`${OUT}/index.json`, JSON.stringify(index));

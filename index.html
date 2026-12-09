@@ -187,6 +187,10 @@
   .d-name { font: 700 24px/1.15 var(--display); letter-spacing: -.4px; margin: 0; }
   .d-sub { color: var(--haze); font-size: 13px; margin-top: 6px; }
   .d-sub a { margin-right: 12px; }
+  .tt { margin-top: 14px; padding: 10px 12px; background: #0b0f1c; border: 1px solid #3a4466; border-radius: 6px; font: 13px/1.45 var(--body, inherit); color: #fff; }
+  .tt div { display: flex; justify-content: space-between; gap: 12px; }
+  .tt .tt-name { font-weight: 700; font-size: 15px; }
+  .tt .tt-meta { color: #9d9d9d; font-size: 12px; margin-top: 4px; }
   .hero-price { margin: 24px 0 4px; font: 800 46px/1 var(--display); letter-spacing: -1px; }
   .hero-price .money i { font-size: 26px; }
   .hero-label { color: var(--haze); font-size: 13px; }
@@ -286,6 +290,7 @@
 /* ---------- Zustand ---------- */
 // Tim liest nur veröffentlichte Daten (data/live), die eine GitHub Action stündlich von Blizzard abruft.
 const LIVE = "data/live/";
+const TT_BUCKETS = 64, ttCache = new Map(); // Bucket -> Daten oder Promise
 const PAGE = 50;
 const $ = (id) => document.getElementById(id);
 const st = {
@@ -340,7 +345,7 @@ const EN = {
   "Normal": "Normal", "Rollenspiel": "Roleplay", "Rollenspiel-PvP": "Roleplay PvP",
 };
 Object.assign(EN, {
-  "Materialien": "Materials",
+  "Materialien": "Materials", "Verkaufspreis:": "Sell price:", "Benötigt Stufe {0}": "Requires level {0}",
   "Im AH kaufen, beim Händler verkaufen: Auktionen unter dem Preis, den der Händler zahlt. Keine AH-Gebühr.": "Buy on the AH, sell to a vendor: auctions below the vendor sell price. No AH cut.",
   "Beim Händler kaufen, im AH verkaufen: Händlerware, die im AH nach 5 % Gebühr mehr einbringt.": "Buy from a vendor, sell on the AH: vendor goods worth more on the AH after the 5% cut.",
   "Angebote unter deinem Höchstpreis (Standard 80 % des 14-Tage-Marktwerts), Gewinn nach 5 % Gebühr.": "Auctions below your max price (default 80% of the 14-day market value), profit after the 5% cut.",
@@ -1115,6 +1120,34 @@ function sparkline(key) {
     <div class="spark-legend"><span>${new Date(t0).toLocaleDateString(LOCALE())}</span><span>${L("{0} bis {1}", money(lo), money(hi))}</span><span>${new Date(t1).toLocaleDateString(LOCALE())}</span></div>`;
 }
 
+// Item-Tooltip wie im Spiel; Daten aus tt-<id % 64>.json, sonst einfacher Tooltip aus den Spieldaten
+function ttData(key) {
+  if (key.startsWith("p")) return null;
+  const b = +key % TT_BUCKETS, c = ttCache.get(b);
+  if (c && !(c instanceof Promise)) return c[key] || null;
+  if (!c) ttCache.set(b, fetch(LIVE + `tt-${b}.json`).then((r) => r.ok ? r.json() : {}).catch(() => ({}))
+    .then((d) => { ttCache.set(b, d); if (st.selected && +st.selected % TT_BUCKETS === b) renderDetail(false); }));
+  return null;
+}
+function tooltipHtml(key) {
+  const t = ttData(key), info = st.names[key], m = meta(key);
+  let lines;
+  if (t) lines = t[LANG === "en" ? 1 : 0];
+  else {
+    const slot = slotName(slotOf(m));
+    lines = [[info?.n || nameOf(key) || `Item ${key}`, "q:" + (qualOf(key) || "COMMON")]];
+    if (slot || info?.s) lines.push(slot ? [slot, "ffffff", info?.s || ""] : [info.s, "ffffff"]);
+    if (m?.[5] > 1) lines.push([L("Benötigt Stufe {0}", m[5]), "ffffff"]);
+  }
+  if (!lines?.length) return "";
+  const sell = t ? t[2] : vendorSell(key), il = (t && t[3]) || m?.[3];
+  const row = ([l, c, r], i) => {
+    const q = c?.startsWith("q:") ? c.slice(2) : "";
+    return `<div class="${i === 0 ? "tt-name " : ""}${q ? "q-" + q : ""}"${q ? "" : ` style="color:#${/^[0-9a-f]{6}$/i.test(c || "") ? c : "ffffff"}"`}><span>${esc(l)}</span>${r ? `<span>${esc(r)}</span>` : ""}</div>`;
+  };
+  return `<div class="tt">${lines.map(row).join("")}${sell ? `<div><span>${L("Verkaufspreis:")} ${money(sell)}</span></div>` : ""}${il ? `<div class="tt-meta">${L("Item-Level {0}", il)}</div>` : ""}</div>`;
+}
+
 function renderDetail(fetchIfNeeded = true) {
   const key = st.selected, box = $("detail");
   if (!key) {
@@ -1132,7 +1165,6 @@ function renderDetail(fetchIfNeeded = true) {
     return `<tr><td class="num">${money(g.unit)}</td><td class="num">${nf.format(g.q)}</td><td class="num">${nf.format(cum)}</td>
       <td class="num">${money(g.unit != null ? cumCost : null)}</td></tr>${extra ? `<tr><td colspan="4" class="info">${extra}</td></tr>` : ""}`;
   }).join("");
-  const sub = info ? [info.c, info.s, info.l ? L("Stufe {0}", info.l) : ""].filter(Boolean).join(", ") : "";
   const days = histDays(key), pp = postPrice(key);
   const src = [
     [L("Mindestpreis"), minBuyout(key), "minbuyout"],
@@ -1154,7 +1186,7 @@ function renderDetail(fetchIfNeeded = true) {
       <div class="more">${L("Erwartungswert nach 5 % Gebühr. Ausbeute nach den Classic-Tabellen.")}</div></div>` : "";
   box.innerHTML = `
     <div class="d-head"><h2 class="d-name">${itemName(key)}</h2>${starHtml(key)}</div>
-    <div class="d-sub">${esc(sub)}</div>
+    ${tooltipHtml(key)}
     <div class="d-sub"><a href="${wowheadUrl(key)}" target="_blank" rel="noopener">${L("Auf Wowhead ansehen")}</a>ID ${esc(key.replace(/^p/, ""))}${e ? ", " + esc(L(e.src)) : ", " + L("gerade nicht im Angebot")}</div>
     <div class="hero-price">${money(minBuyout(key))}</div>
     <div class="hero-label">${L("günstigster Preis pro Stück")}</div>
