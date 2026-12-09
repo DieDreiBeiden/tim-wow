@@ -4,7 +4,7 @@
 //   index.json                 Spielstile, Auktionshäuser, Stand
 //   ah-<spielstil>-<fraktion>.json   Aktuelle Angebote pro Item als Preisstufen (alliance | horde, je ein Blizzard-Haus)
 //   hist-<spielstil>-<fraktion>.json Verlauf: 24 Stunden stündlich, 14 Tage als Tagesmittel
-//   names-de_DE.json           Deutsche Itemnamen, Qualität, Kategorie
+//   names-de_DE.json, names-en_US.json  Itemnamen, Qualität, Kategorie auf Deutsch und Englisch
 // Der bisherige Stand wird vor dem Lauf von der veröffentlichten Website geladen (PREV_URL).
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from "node:fs";
 import "../market.js";
@@ -90,27 +90,30 @@ function update(state, t, snap) {
 }
 
 // ---------- Itemnamen ----------
-async function resolveNames(keys, names) {
+// Ohne locale-Parameter liefert Blizzard alle Sprachen auf einmal: ein Abruf füllt Deutsch und Englisch.
+async function resolveNames(keys, names, namesEn) {
   const enFile = new URL("../data/names-en.json", import.meta.url);
   const en = existsSync(enFile) ? JSON.parse(readFileSync(enFile)) : {};
   const Q = ["POOR", "COMMON", "UNCOMMON", "RARE", "EPIC", "LEGENDARY", "ARTIFACT", "HEIRLOOM"];
-  const todo = [...keys].filter((k) => !names[k]).slice(0, NAME_LIMIT);
+  const de = (n) => n == null ? "" : typeof n === "string" ? n : (n.de_DE ?? n.en_US ?? n.en_GB ?? "");
+  const todo = [...keys].filter((k) => !names[k] || !namesEn[k]).slice(0, NAME_LIMIT);
   let i = 0, ok = 0;
   const one = async (k) => {
     const pet = k.startsWith("p"), id = pet ? k.slice(1) : k;
     try {
       let data;
-      try { data = (await api(pet ? `/data/wow/pet/${id}` : `/data/wow/item/${id}`, { namespace: NS.stat, locale: LOCALE })).data; }
-      catch (e) { if (e.status !== 404 || pet) throw e; data = (await api(`/data/wow/item/${id}`, { namespace: NS.fallback, locale: LOCALE })).data; }
-      names[k] = pet ? [loc(data.name), "COMMON", "Haustier", loc(data.battle_pet_type?.name)]
-        : [loc(data.name), data.quality?.type || "COMMON", loc(data.item_class?.name), loc(data.item_subclass?.name)];
+      try { data = (await api(pet ? `/data/wow/pet/${id}` : `/data/wow/item/${id}`, { namespace: NS.stat })).data; }
+      catch (e) { if (e.status !== 404 || pet) throw e; data = (await api(`/data/wow/item/${id}`, { namespace: NS.fallback })).data; }
+      for (const [out, tr, petLabel] of [[names, de, "Haustier"], [namesEn, nameEn, "Battle Pet"]])
+        out[k] = pet ? [tr(data.name), "COMMON", petLabel, tr(data.battle_pet_type?.name)]
+          : [tr(data.name), data.quality?.type || "COMMON", tr(data.item_class?.name), tr(data.item_subclass?.name)];
       ok++;
     } catch (e) {
-      if (e.status === 404) names[k] = en[id] ? [en[id][0], Q[en[id][1]] || "COMMON", "", ""] : [`Item ${id}`, "POOR", "", ""];
+      if (e.status === 404) names[k] = namesEn[k] = en[id] ? [en[id][0], Q[en[id][1]] || "COMMON", "", ""] : [`Item ${id}`, "POOR", "", ""];
     }
   };
   await Promise.all(Array.from({ length: 10 }, async () => { while (i < todo.length) await one(todo[i++]); }));
-  return { asked: todo.length, ok, open: [...keys].filter((k) => !names[k]).length };
+  return { asked: todo.length, ok, open: [...keys].filter((k) => !names[k] || !namesEn[k]).length };
 }
 
 // ---------- Ablauf ----------
@@ -135,7 +138,7 @@ if (!rulesets.length) {
 }
 
 const index = { region: REGION, locale: LOCALE, updated: new Date().toISOString(), rulesets: [] };
-const names = (await prev(`names-${LOCALE}.json`)) || {};
+const names = (await prev("names-de_DE.json")) || {}, namesEn = (await prev("names-en_US.json")) || {};
 const seen = new Set();
 let failed = 0;
 // Die API ignoriert den Spielstil im Pfad und liefert immer alle 15 Häuser der Region.
@@ -153,7 +156,7 @@ const HOUSE_MAP = JSON.parse(env("HOUSE_MAP", "null")) || {
 const FACTIONS = [["alliance", "Allianz"], ["horde", "Horde"]];
 for (const rs of rulesets) {
   const houses = arr((await api(`/data/wow/ruleset/${rs.id}/auctions/`)).data.auctions ?? []);
-  const entry = { id: rs.id, name: loc(rs.name) || nameEn(rs.name) || `Spielstil ${rs.id}`, houses: [] };
+  const entry = { id: rs.id, name: loc(rs.name) || nameEn(rs.name) || `Spielstil ${rs.id}`, nameEn: nameEn(rs.name) || `Ruleset ${rs.id}`, houses: [] };
   for (const [fid, fname] of FACTIONS) {
     const hid0 = HOUSE_MAP[rs.id]?.[fid], parts = houses.some((h) => h.id === hid0) ? [hid0] : [];
     const tag = `${rs.id}-${fid}`;
@@ -190,8 +193,9 @@ for (const rs of rulesets) {
   }
   index.rulesets.push(entry);
 }
-const nr = await resolveNames(seen, names);
-writeFileSync(`${OUT}/names-${LOCALE}.json`, JSON.stringify(names));
+const nr = await resolveNames(seen, names, namesEn);
+writeFileSync(`${OUT}/names-de_DE.json`, JSON.stringify(names));
+writeFileSync(`${OUT}/names-en_US.json`, JSON.stringify(namesEn));
 writeFileSync(`${OUT}/index.json`, JSON.stringify(index));
 console.log(`Namen: ${nr.ok} neu, ${nr.open} noch offen. Fehlgeschlagen: ${failed} Fraktionen.`);
 if (failed && !index.rulesets.some((r) => r.houses.length)) process.exit(1);

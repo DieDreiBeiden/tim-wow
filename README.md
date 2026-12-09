@@ -30,7 +30,7 @@ Einrichtung:
 2. Settings, Secrets and variables, Actions: Secrets `BLIZZARD_CLIENT_ID` und `BLIZZARD_CLIENT_SECRET` (Zugang von https://develop.battle.net).
 3. Optional als Variablen: `TIM_REGION` (Standard `eu`), `TIM_RULESETS` (Standard `Normal`, mehrere mit Komma), `TIM_SITE_URL` (Standard `https://tim.starbane.de`).
 
-Veröffentlichte Dateien unter `data/live/`: `index.json` (Spielstile, Häuser, Stand), `ah-<spielstil>-<fraktion>.json` (Preisstufen pro Item, Fraktion `alliance` oder `horde`), `hist-<spielstil>-<fraktion>.json` (24 Stunden stündlich, 14 Tage als Tagesmittel), `names-de_DE.json` (Itemnamen).
+Veröffentlichte Dateien unter `data/live/`: `index.json` (Spielstile, Häuser, Stand), `ah-<spielstil>-<fraktion>.json` (Preisstufen pro Item, Fraktion `alliance` oder `horde`), `hist-<spielstil>-<fraktion>.json` (24 Stunden stündlich, 14 Tage als Tagesmittel), `names-de_DE.json` und `names-en_US.json` (Itemnamen und Kategorien auf Deutsch und Englisch).
 
 ## Datenquellen
 
@@ -50,3 +50,7 @@ Forever hat keine Realms: Pro Region und Spielstil gibt es genau drei Auktionsh�
 | Rollenspiel-PvP (15) | 123 | 124 | 125 |
 
 112/115/118 sind leer. Die Zuordnung wurde für US ermittelt; für EU wird dieselbe angenommen. Abweichungen lassen sich mit der Variable `TIM_HOUSE_MAP` (JSON, z. B. `{"2":{"alliance":111,"horde":114}}`) korrigieren, ohne Code zu ändern.
+
+## Sprache
+
+Oben rechts schaltet DE/EN die ganze Seite um: Oberfläche, Itemnamen, Kategorien, Zahlen- und Datumsformat, Wowhead-Links. Die Wahl wird im Browser gespeichert; ohne Wahl gilt die Browsersprache (Deutsch, sonst Englisch). Preis-Ausdrücke verstehen deutsche und englische Quellennamen (`markt14` = `market14`, `haendler` = `vendorsell`, `herstellung` = `crafting`).
