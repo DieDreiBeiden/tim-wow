@@ -6,7 +6,7 @@ Auktionshaus-Browser für **WoW Forever**, ohne Login. Wie bei TradeSkillMaster 
 
 - Spielstile (Normal, PvP, Rollenspiel) mit je 15 Auktionshäusern (Allianz, Horde, Schwarzwasser), Auktionen und Handelswaren
 - Suche nach Itemname oder ID, Sortierung, Favoriten, Anzeige des Datenalters; neue Daten werden automatisch nachgeladen
-- Marktwert: aktueller Wert aus den günstigsten 15–30 % des Angebots (`market.js`) und 14-Tage-Wert (letzte 3 Tage zählen dreifach)
+- Marktwert: aktueller Wert aus den günstigsten 15–30 % der Auktionen, gezählt nach Auktionen wie bei TSM (`market.js`) und 14-Tage-Wert (letzte 3 Tage zählen dreifach)
 - Händler-Flips: Auktionen unter dem Händler-Ankaufspreis
 - Schnäppchen: Angebote unter einem frei definierbaren Höchstpreis, z. B. `80% markt14`
 - Handwerk: Materialkosten, Verkaufswert und Gewinn für alle Rezepte des Forever-Builds

@@ -463,7 +463,7 @@ const DAY = 86400000;
 // Marktwert aus dem aktuellen Angebot, Berechnung in market.js (gleich wie in der GitHub Action)
 function marketNow(e) {
   if (!e) return null;
-  if (e.mkt === undefined) e.mkt = timMarket(e.rows.map((r) => [r[0], r[1]]));
+  if (e.mkt === undefined) e.mkt = timMarket(e.rows.map((r) => [r[0], r[5]])); // r[5] = Anzahl Auktionen
   return e.mkt;
 }
 

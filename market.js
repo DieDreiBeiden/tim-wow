@@ -1,6 +1,7 @@
 // Gemeinsame Marktwert-Berechnung für die Website und die GitHub Action (tools/collect.mjs).
-// rows: [[preisProStück | null, menge], ...]
-// Die günstigsten 15–30 % der Stückzahl, Abbruch bei einem Preissprung von mindestens 20 %,
+// rows: [[preisProStück | null, anzahlAuktionen], ...]
+// Gezählt wird wie bei TSM nach Auktionen, nicht nach Stück: Eine Auktion mit 20 Stück zählt einmal.
+// Die günstigsten 15–30 % der Auktionen, Abbruch bei einem Preissprung von mindestens 20 %,
 // danach Ausreißer jenseits von 1,5 Standardabweichungen verwerfen und mitteln.
 globalThis.timMarket = function timMarket(rows) {
   const r = rows.filter((x) => x[0] != null).map((x) => [x[0], x[1]]).sort((a, b) => a[0] - b[0]);

@@ -66,7 +66,7 @@ function finish(items) {
   for (const [k, [src, m]] of Object.entries(items)) {
     const lv = [...m.values()].sort((x, y) => (x[0] ?? Infinity) - (y[0] ?? Infinity));
     out[k] = [src, lv];
-    const mkt = globalThis.timMarket(lv.map((l) => [l[0], l[1]]));
+    const mkt = globalThis.timMarket(lv.map((l) => [l[0], l[2]])); // nach Auktionen gezählt, wie TSM
     const priced = lv.filter((l) => l[0] != null);
     if (mkt != null) snap[k] = [mkt, priced[0][0], lv.reduce((s, l) => s + l[1], 0)];
   }
@@ -75,7 +75,7 @@ function finish(items) {
 
 // Verlauf: { v, t, days: { "YYYY-MM-DD": { key: [summeMarkt, anzahl, min, summeMenge] } }, hours: [[t, { key: [markt, min, menge] }]] }
 function update(state, t, snap) {
-  state ||= { v: 2, t: 0, days: {}, hours: [] };
+  state ||= { v: 3, t: 0, days: {}, hours: [] };
   if (t <= state.t) return state;
   const d = new Date(t).toISOString().slice(0, 10), day = (state.days[d] ||= {});
   for (const [k, [m, mn, q]] of Object.entries(snap)) {
@@ -176,7 +176,7 @@ for (const rs of rulesets) {
       Object.keys(out).forEach((k) => seen.add(k));
       writeFileSync(`${OUT}/ah-${tag}.json`, JSON.stringify({ t, auctions: na, commodities: nc, parts, items: out }));
       const ph0 = await prev(`hist-${tag}.json`);
-      const hist = update(ph0?.v === 2 ? ph0 : null, t, snap); // v1 stammte aus der falschen Zusammenlegung aller Spielstile
+      const hist = update(ph0?.v === 3 ? ph0 : null, t, snap); // v3: Marktwert nach Auktionen; ältere Stände verwerfen
       writeFileSync(`${OUT}/hist-${tag}.json`, JSON.stringify(hist));
       entry.houses.push({ id: fid, name: fname, parts, t, auctions: na, commodities: nc, items: Object.keys(out).length, days: Object.keys(hist.days).length });
       console.log(`${tag} (${parts.join(", ")}): ${na} Auktionen, ${nc} Handelswaren, ${Object.keys(out).length} Items`);
