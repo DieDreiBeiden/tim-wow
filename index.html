@@ -53,7 +53,7 @@
   .field span { font-size: 13px; color: var(--haze); }
   .field input, .field select { background: transparent; border: none; outline: none; height: 100%; min-width: 0; }
   .field select option { background: var(--deep); }
-  #ruleset { min-width: 110px; } #ahSel { min-width: 200px; }
+  #ruleset { min-width: 110px; } #ahSel { min-width: 130px; }
   .search { flex: 1; min-width: 220px; }
   .search input { width: 100%; }
   .check { display: inline-flex; align-items: center; gap: 7px; font-size: 14px; color: var(--haze); cursor: pointer; padding: 0 6px; }
@@ -204,7 +204,7 @@
 
 <div class="bar">
   <label class="field"><span>Spielstil</span><select id="ruleset" aria-label="Spielstil"></select></label>
-  <label class="field"><span>Auktionshaus</span><select id="ahSel" aria-label="Auktionshaus"></select></label>
+  <label class="field"><span>Fraktion</span><select id="ahSel" aria-label="Fraktion"></select></label>
   <label class="field search"><span>Suche</span><input id="q" type="search" placeholder="Itemname oder ID"></label>
   <label class="check"><input type="checkbox" id="onlyFav"> Nur Favoriten</label>
 </div>
@@ -280,10 +280,10 @@ async function loadIndex() {
 
 function fillHouses() {
   const rs = curRuleset(), sel = $("ahSel"), last = localStorage.getItem(prefKey("house"));
-  const houses = (rs?.houses || []).slice().sort((a, b) => a.name.localeCompare(b.name) || a.id - b.id);
-  sel.innerHTML = houses.map((h) => `<option value="${h.id}">${esc(h.name)} (${h.id})${h.items ? "" : ", leer"}</option>`).join("");
-  const best = houses.slice().sort((a, b) => b.items - a.items)[0];
-  sel.value = houses.some((h) => String(h.id) === last) ? last : String(best?.id ?? "");
+  const order = { alliance: 0, horde: 1 };
+  const houses = (rs?.houses || []).slice().sort((a, b) => (order[a.id] ?? 9) - (order[b.id] ?? 9) || a.name.localeCompare(b.name));
+  sel.innerHTML = houses.map((h) => `<option value="${h.id}" title="${h.parts ? "Zusammengefasst aus Blizzard-Häusern " + h.parts.join(", ") : ""}">${esc(h.name)}${h.items ? "" : ", leer"}</option>`).join("");
+  sel.value = houses.some((h) => String(h.id) === last) ? last : String(houses[0]?.id ?? "");
 }
 
 /* ---------- Auktionsdaten ---------- */
@@ -339,14 +339,14 @@ function showMeta() {
   const age = Math.max(0, Math.round((Date.now() - h.t) / 60000));
   const chips = [
     `<span class="chip">${esc(st.index.region.toUpperCase())} ${esc(rulesetName())}</span>`,
-    `<span class="chip">${esc(h.name || "")}</span>`,
+    `<span class="chip"${h.parts ? ` title="Zusammengefasst aus Blizzard-Häusern ${h.parts.join(", ")}"` : ""}>${esc(h.name || "")}${h.parts?.length > 1 ? ` (${h.parts.length} Häuser)` : ""}</span>`,
     `<span class="chip">${nf.format(st.idx.size)} Items</span>`,
     `<span class="chip">${nf.format(h.auctions || 0)} Auktionen, ${nf.format(h.commodities || 0)} Handelswaren</span>`,
     `<span class="age" title="Tim holt die Daten stündlich von Blizzard">${ageRing(age)}Stand ${new Date(h.t).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })}, vor ${age} Min.</span>`,
   ];
   if (st.histDays) chips.push(`<span class="chip" title="Marktwert-Verlauf, maximal 14 Tage">Verlauf: ${st.histDays} ${st.histDays === 1 ? "Tag" : "Tage"}</span>`);
-  if (h.stale) chips.push('<span class="chip" title="Beim letzten Abruf war Blizzard für dieses Haus nicht erreichbar">älterer Stand</span>');
-  if (!st.idx.size) chips.push("<span>Dieses Auktionshaus ist leer. Wähl ein anderes.</span>");
+  if (h.stale) chips.push('<span class="chip" title="Beim letzten Abruf war Blizzard für ein Haus dieser Fraktion nicht erreichbar">älterer Stand</span>');
+  if (!st.idx.size) chips.push("<span>Für diese Fraktion gibt es gerade keine Angebote.</span>");
   setStatus(chips.join(""));
 }
 

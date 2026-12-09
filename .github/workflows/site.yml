@@ -35,13 +35,6 @@ jobs:
           cp index.html market.js CNAME _site/
           cp data/vendor.json data/recipes.json data/names-en.json data/gamedata.json _site/data/
 
-      - name: Alten verschlüsselten Verlauf holen (einmalige Übernahme)
-        run: |
-          if git ls-remote --exit-code --heads origin history >/dev/null; then
-            git fetch --depth 1 origin history
-            mkdir -p legacy && git --work-tree=legacy checkout origin/history -- . && git reset -q
-          fi
-
       - name: Auktionen abrufen
         env:
           BLIZZARD_CLIENT_ID: ${{ secrets.BLIZZARD_CLIENT_ID }}
@@ -50,7 +43,6 @@ jobs:
           RULESETS: ${{ vars.TIM_RULESETS || 'Normal' }}
           PREV_URL: ${{ vars.TIM_SITE_URL || 'https://tim.starbane.de' }}/data/live
           OUT_DIR: _site/data/live
-          LEGACY_DIR: legacy
         run: node tools/collect.mjs
 
       - uses: actions/upload-pages-artifact@v3

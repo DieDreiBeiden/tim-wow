@@ -1,6 +1,6 @@
 # Tim – Time is Money
 
-Auktionshaus-Browser für **WoW Forever**, ohne Login. Wie bei TradeSkillMaster ruft nur der Server die Blizzard-API ab: Eine GitHub Action holt stündlich alle Auktionshäuser, berechnet Marktwerte und Verlauf und veröffentlicht sie zusammen mit der Website unter https://tim.starbane.de. Besucher brauchen keinen eigenen API-Zugang.
+Auktionshaus-Browser für **WoW Forever**, ohne Login. Wie bei TradeSkillMaster ruft nur der Server die Blizzard-API ab: Eine GitHub Action holt stündlich alle Auktionshäuser, fasst sie zu Allianz und Horde zusammen, berechnet Marktwerte und Verlauf und veröffentlicht sie zusammen mit der Website unter https://tim.starbane.de. Besucher brauchen keinen eigenen API-Zugang.
 
 ## Funktionen
 
@@ -30,7 +30,7 @@ Einrichtung:
 2. Settings, Secrets and variables, Actions: Secrets `BLIZZARD_CLIENT_ID` und `BLIZZARD_CLIENT_SECRET` (Zugang von https://develop.battle.net).
 3. Optional als Variablen: `TIM_REGION` (Standard `eu`), `TIM_RULESETS` (Standard `Normal`, mehrere mit Komma), `TIM_SITE_URL` (Standard `https://tim.starbane.de`).
 
-Veröffentlichte Dateien unter `data/live/`: `index.json` (Spielstile, Häuser, Stand), `ah-<spielstil>-<haus>.json` (Preisstufen pro Item), `hist-<spielstil>-<haus>.json` (24 Stunden stündlich, 14 Tage als Tagesmittel), `names-de_DE.json` (Itemnamen).
+Veröffentlichte Dateien unter `data/live/`: `index.json` (Spielstile, Häuser, Stand), `ah-<spielstil>-<fraktion>.json` (Preisstufen pro Item, Fraktion `alliance` oder `horde`), `hist-<spielstil>-<fraktion>.json` (24 Stunden stündlich, 14 Tage als Tagesmittel), `names-de_DE.json` (Itemnamen).
 
 ## Datenquellen
 
