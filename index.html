@@ -53,7 +53,7 @@
   .field span { font-size: 13px; color: var(--haze); }
   .field input, .field select { background: transparent; border: none; outline: none; height: 100%; min-width: 0; }
   .field select option { background: var(--deep); }
-  #realm { width: 200px; }
+  #ruleset { min-width: 110px; } #ahSel { min-width: 200px; }
   .search { flex: 1; min-width: 220px; }
   .search input { width: 100%; }
   .check { display: inline-flex; align-items: center; gap: 7px; font-size: 14px; color: var(--haze); cursor: pointer; padding: 0 6px; }
@@ -158,7 +158,7 @@
     .top, #status { padding-left: 14px; padding-right: 14px; }
     .bar, main { margin-left: 0; margin-right: 0; }
     .bar { margin: 0 14px; } main { padding: 0 14px 14px; }
-    #realm { width: 140px; }
+    #ahSel { min-width: 140px; }
     td.cat, th.cat, td.srcc, th.srcc { display: none; }
     .onboard { padding: 32px 20px; } .onboard h2 { font-size: 30px; }
     .two { grid-template-columns: 1fr; }
@@ -172,16 +172,14 @@
 <header class="top">
   <div class="brand"><span class="word">T<span class="i">ı</span>m</span><span class="tagline">Time is money</span></div>
   <div class="spacer"></div>
-  <span id="tokenPrice"></span>
   <span id="cfgInfo" class="pill"></span>
   <button id="btnSettings" class="ghost">Einstellungen</button>
 </header>
 
 <div class="bar">
-  <label class="field"><span>Realm</span><input id="realm" list="realmList" placeholder="Name eingeben" autocomplete="off"></label>
-  <datalist id="realmList"></datalist>
-  <label class="field" id="ahWrap" hidden><span>Auktionshaus</span><select id="ahSel"></select></label>
-  <label class="check" id="commWrap" title="Regionweite Handelswaren wie Erze, Kräuter und Verbrauchsgüter"><input type="checkbox" id="withComm" checked> Handelswaren</label>
+  <label class="field"><span>Spielstil</span><select id="ruleset" aria-label="Spielstil"></select></label>
+  <label class="field"><span>Auktionshaus</span><select id="ahSel" aria-label="Auktionshaus"></select></label>
+  <label class="check" title="Handelswaren wie Erze, Kräuter und Verbrauchsgüter, pro Auktionshaus"><input type="checkbox" id="withComm" checked> Handelswaren</label>
   <button id="btnLoad" class="go">Auktionen laden</button>
   <label class="field search"><span>Suche</span><input id="q" type="search" placeholder="Itemname oder ID"></label>
   <label class="check"><input type="checkbox" id="onlyFav"> Nur Favoriten</label>
@@ -213,7 +211,7 @@
 
 <dialog id="dlg">
   <h2>Einstellungen</h2>
-  <p class="lead">Tim liest die Auktionsdaten direkt über die offizielle Blizzard-API. Dafür brauchst du einen kostenlosen API-Zugang.</p>
+  <p class="lead">Tim liest die Auktionsdaten von WoW Forever direkt über die offizielle Blizzard-API. Dafür brauchst du einen kostenlosen API-Zugang.</p>
   <div class="form">
     <label class="field"><span>Client ID</span><input id="cId" autocomplete="off"></label>
     <label class="field"><span>Client Secret</span><input id="cSecret" type="password" autocomplete="off"></label>
@@ -223,8 +221,6 @@
       <label class="field"><span>Sprache</span>
         <select id="cLocale"><option>de_DE</option><option>en_GB</option><option>en_US</option><option>fr_FR</option><option>es_ES</option><option>it_IT</option><option>ru_RU</option><option>pt_BR</option><option>ko_KR</option><option>zh_TW</option></select></label>
     </div>
-    <label class="field"><span>Spielversion</span>
-      <select id="cVersion"><option value="retail">Retail</option><option value="classic">Classic (Progression)</option><option value="classic1x">Classic Era / Anniversary</option></select></label>
     <label class="check"><input type="checkbox" id="cRemember" checked> Secret in diesem Browser speichern</label>
   </div>
   <p class="note">Zugang anlegen: <a href="https://develop.battle.net/access/clients" target="_blank" rel="noopener">develop.battle.net</a>, dort „Create Client“. Als Redirect-URL reicht http://localhost. Deine Daten gehen nur an oauth.battle.net und api.blizzard.com.</p>
@@ -239,15 +235,15 @@
 <script>
 "use strict";
 /* ---------- Konfiguration & Zustand ---------- */
-const LS = { cfg: "wowah.cfg", token: "wowah.token", fav: "wowah.fav", realm: "wowah.realm" };
+const LS = { cfg: "wowah.cfg", token: "wowah.token", fav: "wowah.fav" };
 const PAGE = 50;
 const $ = (id) => document.getElementById(id);
 
 const st = {
-  cfg: Object.assign({ id: "", secret: "", region: "eu", version: "retail", locale: "de_DE", remember: true },
+  cfg: Object.assign({ id: "", secret: "", region: "eu", locale: "de_DE", remember: true },
                      JSON.parse(localStorage.getItem(LS.cfg) || "{}")),
   token: JSON.parse(localStorage.getItem(LS.token) || "null"),
-  realms: new Map(),      // Anzeigename -> connected realm id
+  rulesets: [],           // [{id, name}]
   idx: new Map(),         // key -> Eintrag
   meta: [],               // geladene Quellen
   names: {},              // key -> {n, q, c, s, l}
@@ -261,11 +257,9 @@ const st = {
   loading: false,
 };
 
-const ns = () => {
-  const r = st.cfg.region, v = st.cfg.version;
-  return v === "retail" ? { dyn: `dynamic-${r}`, stat: `static-${r}` } : { dyn: `dynamic-${v}-${r}`, stat: `static-${v}-${r}` };
-};
-const namesKey = () => `wowah.names.${st.cfg.region}.${st.cfg.version}.${st.cfg.locale}`;
+st.cfg.version = "forever";  // Tim ist auf WoW Forever beschränkt
+const ns = () => ({ dyn: `dynamic-forever-${st.cfg.region}`, stat: `static-forever-${st.cfg.region}`, fallback: `static-classic1x-${st.cfg.region}` });
+const namesKey = () => `wowah.names.${st.cfg.region}.forever.${st.cfg.locale}`;
 const loadNames = () => { try { st.names = JSON.parse(localStorage.getItem(namesKey()) || "{}"); } catch { st.names = {}; } };
 let saveNamesT = null;
 const saveNames = () => {
@@ -335,45 +329,45 @@ async function api(path, params = {}, onProgress = null) {
   throw new Error("Blizzard-API: zu viele Anfragen oder Anmeldung fehlgeschlagen. In einer Minute erneut versuchen.");
 }
 
-/* ---------- Realms ---------- */
-async function loadRealms() {
-  st.realms.clear(); $("realmList").innerHTML = "";
-  setStatusText("Lade Realmliste …");
-  const out = [];
-  for (let page = 1; page <= 5; page++) {
-    const { data } = await api("/data/wow/search/connected-realm", { namespace: ns().dyn, _pageSize: 1000, _page: page });
-    for (const r of data.results || []) {
-      const names = (r.data.realms || []).map((x) => loc(x.name)).filter(Boolean).sort((a, b) => a.localeCompare(b));
-      for (const n of names) {
-        const others = names.filter((x) => x !== n);
-        out.push({ label: n, id: r.data.id, hint: others.length ? "verbunden mit " + others.join(", ") : "" });
-      }
-    }
-    if (!data.pageCount || page >= data.pageCount) break;
-  }
-  out.sort((a, b) => a.label.localeCompare(b.label));
-  const frag = document.createDocumentFragment();
-  for (const r of out) {
-    st.realms.set(r.label, r.id);
-    const o = document.createElement("option"); o.value = r.label; o.label = r.hint; frag.appendChild(o);
-  }
-  $("realmList").appendChild(frag);
-  setStatusText(`${out.length} Realms verfügbar.`);
-  const last = localStorage.getItem(LS.realm + "." + ns().dyn);
-  if (last && st.realms.has(last)) { $("realm").value = last; if (st.cfg.version !== "retail") loadAuctionHouses(); }
-  renderOnboard();
+/* ---------- Spielstile & Auktionshäuser ---------- */
+// WoW Forever hat keine Realms: Spielstile (Rulesets) mit je 15 Auktionshäusern.
+const firstArray = (o) => Array.isArray(o) ? o : Object.values(o || {}).find(Array.isArray) || [];
+const enName = (o) => typeof o === "string" ? o : (o?.en_US ?? o?.en_GB ?? "");
+const rulesetName = () => $("ruleset").selectedOptions[0]?.textContent || "";
+const houseName = () => $("ahSel").selectedOptions[0]?.textContent || "";
+const prefKey = (k) => `wowah.${k}.${st.cfg.region}`;
+
+async function loadRulesets() {
+  setStatusText("Lade Spielstile …");
+  const sel = $("ruleset"); sel.innerHTML = ""; $("ahSel").innerHTML = "";
+  const { data } = await api("/data/wow/ruleset/index", { namespace: ns().dyn });
+  st.rulesets = firstArray(data.rulesets ?? data).map((r) => ({ id: r.id, name: loc(r.name) || `Spielstil ${r.id}`, en: enName(r.name) }))
+    .filter((r) => r.id != null).sort((x, y) => x.id - y.id);
+  if (!st.rulesets.length) throw new Error("Blizzard liefert keine Spielstile für diese Region.");
+  for (const r of st.rulesets) { const o = document.createElement("option"); o.value = r.id; o.textContent = r.name; sel.appendChild(o); }
+  // Vorauswahl: zuletzt genutzt, sonst „Normal“ (laut Community-Doku ID 2)
+  const last = localStorage.getItem(prefKey("ruleset"));
+  const normal = st.rulesets.find((r) => /^normal$/i.test(r.en) || /^normal$/i.test(r.name)) || st.rulesets.find((r) => r.id === 2);
+  sel.value = st.rulesets.some((r) => String(r.id) === last) ? last : String((normal || st.rulesets[0]).id);
+  await loadHouses();
 }
 
-async function loadAuctionHouses() {
-  const id = st.realms.get($("realm").value.trim());
-  const sel = $("ahSel"); sel.innerHTML = "";
+async function loadHouses() {
+  const id = $("ruleset").value, sel = $("ahSel");
+  sel.innerHTML = "";
   if (!id) return;
-  try {
-    const { data } = await api(`/data/wow/connected-realm/${id}/auctions/index`, { namespace: ns().dyn, locale: st.cfg.locale });
-    for (const h of data.auctions || []) {
-      const o = document.createElement("option"); o.value = h.id; o.textContent = loc(h.name) || `AH ${h.id}`; sel.appendChild(o);
-    }
-  } catch (e) { setStatusText("Auktionshäuser konnten nicht geladen werden: " + e.message, true); }
+  setStatusText("Lade Auktionshäuser …");
+  // Trailing Slash ist bei diesem Endpunkt Pflicht
+  const { data } = await api(`/data/wow/ruleset/${id}/auctions/`, { namespace: ns().dyn, locale: st.cfg.locale });
+  const houses = firstArray(data.auctions ?? data).filter((h) => h.id != null).sort((x, y) => loc(x.name).localeCompare(loc(y.name)) || x.id - y.id);
+  for (const h of houses) {
+    const o = document.createElement("option"); o.value = h.id;
+    o.textContent = `${loc(h.name) || "Auktionshaus"} (${h.id})`; sel.appendChild(o);
+  }
+  const last = localStorage.getItem(prefKey("house"));
+  if (houses.some((h) => String(h.id) === last)) sel.value = last;
+  setStatusText(houses.length ? `${rulesetName()}: ${houses.length} Auktionshäuser verfügbar.` : "Für diesen Spielstil wurde kein Auktionshaus gefunden.", !houses.length);
+  renderOnboard();
 }
 
 /* ---------- Auktionsdaten ---------- */
@@ -399,32 +393,26 @@ function ingest(auctions, src) {
 }
 
 async function loadAuctions() {
-  const realmName = $("realm").value.trim();
-  const id = st.realms.get(realmName);
   if (!st.cfg.id || !st.cfg.secret) { openSettings(); return; }
-  if (!id) { setStatusText("Wähl einen Realm aus der Vorschlagsliste.", true); $("realm").focus(); return; }
-  localStorage.setItem(LS.realm + "." + ns().dyn, realmName);
+  const rs = $("ruleset").value, house = $("ahSel").value;
+  if (!rs || !house) { setStatusText("Wähl Spielstil und Auktionshaus.", true); return; }
+  localStorage.setItem(prefKey("ruleset"), rs); localStorage.setItem(prefKey("house"), house);
   $("btnLoad").disabled = true; st.loading = true;
-  st.idx.clear(); st.meta = []; st.selected = null; st.page = 0;
+  st.idx.clear(); st.meta = []; st.selected = null; st.page = 0; render(); renderDetail();
   const prog = (label) => (b) => setStatusText(`Lade ${label} … ${(b / 1048576).toFixed(1)} MB`);
+  const base = `/data/wow/ruleset/${rs}/auctions/${house}`;
   try {
-    if (st.cfg.version === "retail") {
-      const r = await api(`/data/wow/connected-realm/${id}/auctions`, { namespace: ns().dyn }, prog("Realm-Auktionen"));
-      ingest(r.data.auctions || [], "Realm");
-      st.meta.push({ label: "Realm", n: (r.data.auctions || []).length, t: r.lastMod });
-      if ($("withComm").checked) {
-        const c = await api("/data/wow/auctions/commodities", { namespace: ns().dyn }, prog("Handelswaren (regionweit)"));
-        ingest(c.data.auctions || [], "Handelsware");
-        st.meta.push({ label: "Handelswaren", n: (c.data.auctions || []).length, t: c.lastMod });
-      }
-    } else {
-      if (!$("ahSel").value) await loadAuctionHouses();
-      const ah = $("ahSel").value;
-      if (!ah) throw new Error("Für diesen Realm wurde kein Auktionshaus gefunden.");
-      const label = $("ahSel").selectedOptions[0]?.textContent || "AH";
-      const r = await api(`/data/wow/connected-realm/${id}/auctions/${ah}`, { namespace: ns().dyn }, prog("Auktionen"));
-      ingest(r.data.auctions || [], label);
-      st.meta.push({ label, n: (r.data.auctions || []).length, t: r.lastMod });
+    const r = await api(base, { namespace: ns().dyn }, prog("Auktionen"));
+    const auc = r.data.auctions || [];          // leere Häuser haben kein Feld „auctions“
+    ingest(auc, "Auktion");
+    st.meta.push({ label: "Auktionen", n: auc.length, t: r.lastMod });
+    if ($("withComm").checked) {
+      try {
+        const c = await api(base + "/commodities", { namespace: ns().dyn }, prog("Handelswaren"));
+        const com = c.data.auctions || [];
+        ingest(com, "Handelsware");
+        st.meta.push({ label: "Handelswaren", n: com.length, t: c.lastMod });
+      } catch (e) { if (e.status !== 404) throw e; }
     }
     showMeta();
     if (st.query) await runSearch(); else render();
@@ -443,13 +431,14 @@ function ageRing(min) {
 }
 
 function showMeta() {
-  const chips = [`<span class="chip">${esc($("realm").value)}</span>`, `<span class="chip">${nf.format(st.idx.size)} Items</span>`];
+  const chips = [`<span class="chip">${esc(st.cfg.region.toUpperCase())} ${esc(rulesetName())}</span>`, `<span class="chip">${esc(houseName())}</span>`, `<span class="chip">${nf.format(st.idx.size)} Items</span>`];
   for (const m of st.meta) {
     const t = m.t ? new Date(m.t) : null;
     const age = t ? Math.max(0, Math.round((Date.now() - t) / 60000)) : null;
-    chips.push(`<span class="chip">${esc(m.label)}: ${nf.format(m.n)} Auktionen</span>`);
+    chips.push(`<span class="chip">${esc(m.label)}: ${nf.format(m.n)}</span>`);
     if (t) chips.push(`<span class="age" title="Blizzard aktualisiert die Daten etwa stündlich">${ageRing(age)}Stand ${t.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })}, vor ${age} Min.</span>`);
   }
+  if (!st.idx.size) chips.push("<span>Dieses Auktionshaus ist leer. Wähl ein anderes.</span>");
   setStatus(chips.join(""));
 }
 
@@ -459,7 +448,13 @@ async function fetchInfo(key) {
   const isPet = key.startsWith("p");
   const id = isPet ? key.slice(1) : key;
   try {
-    const { data } = await api(isPet ? `/data/wow/pet/${id}` : `/data/wow/item/${id}`, { namespace: ns().stat, locale: st.cfg.locale });
+    let data;
+    try { ({ data } = await api(isPet ? `/data/wow/pet/${id}` : `/data/wow/item/${id}`, { namespace: ns().stat, locale: st.cfg.locale })); }
+    catch (err) {
+      // Viele Forever-Items fehlen (noch) in static-forever: Namen aus Classic Era nehmen
+      if (err.status !== 404 || isPet) throw err;
+      ({ data } = await api(`/data/wow/item/${id}`, { namespace: ns().fallback, locale: st.cfg.locale }));
+    }
     st.names[key] = isPet
       ? { n: loc(data.name), q: e?.petQ || "COMMON", c: "Haustier", s: loc(data.battle_pet_type?.name) }
       : { n: loc(data.name), q: data.quality?.type, c: loc(data.item_class?.name), s: loc(data.item_subclass?.name), l: data.level };
@@ -537,13 +532,13 @@ function renderOnboard() {
   const box = $("onboard");
   if (st.idx.size) { box.innerHTML = ""; return; }
   if (st.loading) { box.innerHTML = '<div class="notice">Auktionen werden geladen. Die Handelswaren sind eine große Datei, das kann einige Sekunden dauern.</div>'; return; }
-  const s1 = !!(st.cfg.id && st.cfg.secret), s2 = st.realms.has($("realm").value.trim());
+  const s1 = !!(st.cfg.id && st.cfg.secret), s2 = !!$("ahSel").value;
   box.innerHTML = `<div class="onboard">
     <h2>Das Auktionshaus, ohne einzuloggen.</h2>
-    <p>Tim zeigt dir Preise und Angebote deines Realms direkt aus der Blizzard-API. Daten werden etwa stündlich aktualisiert.</p>
+    <p>Tim zeigt dir Preise und Angebote aus WoW Forever direkt aus der Blizzard-API. Daten werden etwa stündlich aktualisiert.</p>
     <ol class="steps">
       <li class="${s1 ? "done" : ""}"><div><b>API-Zugang eintragen</b><span>${s1 ? "Erledigt." : 'Client ID und Secret unter <button class="ghost" data-act="settings" style="padding:2px 8px">Einstellungen</button>'}</span></div></li>
-      <li class="${s2 ? "done" : ""}"><div><b>Realm wählen</b><span>Oben im Feld „Realm“ den Namen eintippen und aus der Liste wählen.</span></div></li>
+      <li class="${s2 ? "done" : ""}"><div><b>Spielstil und Auktionshaus wählen</b><span>Normal ist vorausgewählt. Jeder Spielstil hat Auktionshäuser für Allianz, Horde und Schwarzwasser.</span></div></li>
       <li><div><b>Auktionen laden</b><span>Danach suchen, sortieren und Favoriten markieren.</span></div></li>
     </ol></div>`;
 }
@@ -592,8 +587,7 @@ function ladder(e) {
 }
 
 function wowheadUrl(e) {
-  const pre = { retail: "", classic: "mop-classic/", classic1x: "classic/" }[st.cfg.version] || "";
-  return e.kind === "pet" ? `https://www.wowhead.com/de/battle-pet/${e.id}` : `https://www.wowhead.com/${pre}de/item=${e.id}`;
+  return e.kind === "pet" ? `https://www.wowhead.com/forever/de/battle-pet/${e.id}` : `https://www.wowhead.com/forever/de/item=${e.id}`;
 }
 
 function renderDetail(fetchIfNeeded = true) {
@@ -642,39 +636,26 @@ function renderDetail(fetchIfNeeded = true) {
   $("calcN").addEventListener("input", calc); calc();
 }
 
-/* ---------- WoW-Marke ---------- */
-async function loadTokenPrice() {
-  $("tokenPrice").innerHTML = "";
-  if (st.cfg.version !== "retail" || !st.cfg.id) return;
-  try {
-    const { data } = await api("/data/wow/token/index", { namespace: ns().dyn });
-    $("tokenPrice").innerHTML = `<span class="pill">WoW-Marke <b>${money(data.price)}</b></span>`;
-  } catch { /* optional */ }
-}
-
 /* ---------- Einstellungen ---------- */
 function applyCfgUi() {
-  const retail = st.cfg.version === "retail";
-  $("ahWrap").hidden = retail; $("commWrap").hidden = !retail;
-  const vn = { retail: "Retail", classic: "Classic", classic1x: "Classic Era" }[st.cfg.version];
-  $("cfgInfo").textContent = `${st.cfg.region.toUpperCase()}, ${vn}`;
+  $("cfgInfo").textContent = `${st.cfg.region.toUpperCase()}, WoW Forever`;
 }
 function openSettings() {
   $("cId").value = st.cfg.id; $("cSecret").value = st.cfg.secret; $("cRegion").value = st.cfg.region;
-  $("cVersion").value = st.cfg.version; $("cLocale").value = st.cfg.locale; $("cRemember").checked = st.cfg.remember;
+  $("cLocale").value = st.cfg.locale; $("cRemember").checked = st.cfg.remember;
   $("dlg").showModal();
 }
 async function saveSettings() {
-  const sig = () => JSON.stringify([st.cfg.id, st.cfg.secret, st.cfg.region, st.cfg.version, st.cfg.locale]);
+  const sig = () => JSON.stringify([st.cfg.id, st.cfg.secret, st.cfg.region, st.cfg.locale]);
   const old = sig();
   Object.assign(st.cfg, { id: $("cId").value.trim(), secret: $("cSecret").value.trim(), region: $("cRegion").value,
-    version: $("cVersion").value, locale: $("cLocale").value, remember: $("cRemember").checked });
-  const persist = { ...st.cfg }; if (!persist.remember) persist.secret = "";
+    locale: $("cLocale").value, remember: $("cRemember").checked });
+  const persist = { ...st.cfg }; delete persist.version; if (!persist.remember) persist.secret = "";
   localStorage.setItem(LS.cfg, JSON.stringify(persist));
   $("dlg").close();
   if (old !== sig()) {
     st.token = null; localStorage.removeItem(LS.token);
-    st.idx.clear(); st.meta = []; st.selected = null; $("realm").value = ""; $("ahSel").innerHTML = "";
+    st.idx.clear(); st.meta = []; st.selected = null;
     loadNames(); applyCfgUi(); render(); renderDetail();
     await init();
   } else renderOnboard();
@@ -686,8 +667,10 @@ $("btnCancel").onclick = () => $("dlg").close();
 $("btnSave").onclick = saveSettings;
 $("btnClearCache").onclick = () => { localStorage.removeItem(namesKey()); st.names = {}; render(); setStatusText("Namens-Cache geleert."); };
 $("btnLoad").onclick = loadAuctions;
-$("realm").addEventListener("change", () => { if (st.cfg.version !== "retail") loadAuctionHouses(); renderOnboard(); });
-$("realm").addEventListener("keydown", (ev) => { if (ev.key === "Enter") loadAuctions(); });
+$("ruleset").addEventListener("change", async () => {
+  localStorage.setItem(prefKey("ruleset"), $("ruleset").value);
+  try { await loadHouses(); } catch (e) { setStatusText(e.message, true); }
+});
 let qT = null;
 $("q").addEventListener("input", () => { clearTimeout(qT); qT = setTimeout(() => { st.query = $("q").value; runSearch(); }, 450); });
 $("onlyFav").onchange = () => { st.page = 0; render(); };
@@ -715,7 +698,7 @@ document.addEventListener("click", (ev) => {
 async function init() {
   applyCfgUi(); renderOnboard(); renderDetail();
   if (!st.cfg.id || !st.cfg.secret) { setStatusText("Noch kein API-Zugang eingetragen."); return; }
-  try { await loadRealms(); loadTokenPrice(); }
+  try { await loadRulesets(); }
   catch (e) { setStatusText(e.message, true); }
 }
 loadNames(); render(); init();
