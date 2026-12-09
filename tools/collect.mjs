@@ -130,9 +130,17 @@ async function resolveNames(keys, names) {
 // ---------- Ablauf ----------
 await getToken();
 const wanted = RULESETS.split(",").map((s) => s.trim().toLowerCase());
-const allRs = arr((await api("/data/wow/ruleset/index", { locale: LOCALE })).data.rulesets ?? []);
-const rulesets = allRs.filter((r) => wanted.includes(String(r.id)) || wanted.includes(nameEn(r.name).toLowerCase()) || wanted.includes(loc(r.name).toLowerCase()));
-if (!rulesets.length) throw new Error(`Spielstil nicht gefunden: ${RULESETS}`);
+// ohne locale: Namen kommen in allen Sprachen, damit "Normal" auch englisch passt
+const rsIndex = (await api("/data/wow/ruleset/index")).data;
+const allRs = arr(rsIndex.rulesets ?? rsIndex);
+const rsNames = (r) => [String(r.id), nameEn(r.name), loc(r.name), r.type?.type, nameEn(r.type?.name), loc(r.type?.name)]
+  .filter(Boolean).map((x) => String(x).toLowerCase());
+const rulesets = allRs.filter((r) => rsNames(r).some((n) => wanted.includes(n)));
+console.log("Spielstile:", allRs.map((r) => `${r.id}=${nameEn(r.name) || loc(r.name) || "?"}`).join(", ") || "(keine)");
+if (!rulesets.length) {
+  console.log("Antwort ruleset/index:", JSON.stringify(rsIndex).slice(0, 2000));
+  throw new Error(`Spielstil nicht gefunden: ${RULESETS}`);
+}
 
 const index = { region: REGION, locale: LOCALE, updated: new Date().toISOString(), rulesets: [] };
 const names = (await prev(`names-${LOCALE}.json`)) || {};
