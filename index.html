@@ -738,6 +738,7 @@ function render(resolveNames = true) {
   const pages = Math.max(1, Math.ceil(list.length / PAGE));
   if (st.page >= pages) st.page = pages - 1;
   const slice = list.slice(st.page * PAGE, st.page * PAGE + PAGE);
+  if (resolveNames) resolve(slice.flatMap((r) => r.rc ? [r.key, ...r.rc.reag.map(([id]) => id)] : [r.key]));
   const empty = st.query ? L("Kein Treffer für „{0}“. Anderen Begriff oder die Item-ID versuchen.", esc(st.query.trim()))
     : L($("onlyFav").checked ? "Keine Favoriten in dieser Liste. Markier Items mit dem Stern."
     : st.view === "browse" ? "Keine Einträge." : "Gerade nichts gefunden. Senk den Mindestgewinn oder lade später neu.");
@@ -747,7 +748,6 @@ function render(resolveNames = true) {
   $("pager").hidden = list.length <= PAGE;
   $("pageInfo").textContent = L("Seite {0} von {1}, {2} Einträge", st.page + 1, pages, nf.format(list.length));
   $("prev").disabled = st.page === 0; $("next").disabled = st.page >= pages - 1;
-  if (resolveNames) resolve(slice.flatMap((r) => r.rc ? [r.key, ...r.rc.reag.map(([id]) => id)] : [r.key]));
   if (st.selected) renderDetail(false);
 }
 const nameHtml = (e) => itemName(e.key);
