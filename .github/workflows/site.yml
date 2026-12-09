@@ -1,0 +1,68 @@
+name: Tim aktualisieren
+
+# Stündlich: Auktionsdaten mit dem Zugang aus den Repo-Secrets abrufen und zusammen mit der Website veröffentlichen.
+# Voraussetzung: Settings, Pages, Source = "GitHub Actions".
+on:
+  schedule:
+    - cron: "17 * * * *"
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Website zusammenstellen
+        run: |
+          mkdir -p _site/data
+          cp index.html market.js CNAME _site/
+          cp data/vendor.json data/recipes.json data/names-en.json data/gamedata.json _site/data/
+
+      - name: Alten verschlüsselten Verlauf holen (einmalige Übernahme)
+        run: |
+          if git ls-remote --exit-code --heads origin history >/dev/null; then
+            git fetch --depth 1 origin history
+            mkdir -p legacy && git --work-tree=legacy checkout origin/history -- . && git reset -q
+          fi
+
+      - name: Auktionen abrufen
+        env:
+          BLIZZARD_CLIENT_ID: ${{ secrets.BLIZZARD_CLIENT_ID }}
+          BLIZZARD_CLIENT_SECRET: ${{ secrets.BLIZZARD_CLIENT_SECRET }}
+          REGION: ${{ vars.TIM_REGION || 'eu' }}
+          RULESETS: ${{ vars.TIM_RULESETS || 'Normal' }}
+          PREV_URL: ${{ vars.TIM_SITE_URL || 'https://tim.starbane.de' }}/data/live
+          OUT_DIR: _site/data/live
+          LEGACY_DIR: legacy
+        run: node tools/collect.mjs
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

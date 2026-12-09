@@ -1,50 +1,39 @@
 # Tim – Time is Money
 
-Auktionshaus-Browser für **WoW Forever**, ohne Login ins Spiel. Tim liest die Auktionsdaten direkt über die offizielle Blizzard-API und läuft komplett im Browser: keine Installation, kein Server.
-
-## Starten
-
-1. `index.html` im Browser öffnen (Doppelklick reicht).
-2. Auf [develop.battle.net](https://develop.battle.net/access/clients) einen API-Client anlegen („Create Client“, Redirect-URL z. B. `http://localhost`).
-3. Client ID und Secret in Tim unter „Einstellungen“ eintragen.
-4. Spielstil (Normal ist vorausgewählt) und Auktionshaus wählen, „Auktionen laden“.
+Auktionshaus-Browser für **WoW Forever**, ohne Login. Wie bei TradeSkillMaster ruft nur der Server die Blizzard-API ab: Eine GitHub Action holt stündlich alle Auktionshäuser, berechnet Marktwerte und Verlauf und veröffentlicht sie zusammen mit der Website unter https://tim.starbane.de. Besucher brauchen keinen eigenen API-Zugang.
 
 ## Funktionen
 
-- WoW Forever: Spielstile (Normal, PvP, Rollenspiel) mit je 15 Auktionshäusern (Allianz, Horde, Schwarzwasser)
-- Auktionen und Handelswaren pro Auktionshaus
-- Regionen EU, US, KR, TW und mehrere Sprachen
-- Suche nach Itemname oder ID, Sortierung nach Preis, Menge und Angeboten
-- Preisstufen pro Item mit Kaufrechner („Was kosten 500 Stück?“)
-- Favoriten, Anzeige des Datenalters
-- Marktwert: aktueller Wert aus den günstigsten 15–30 % des Angebots und 14-Tage-Wert aus gespeicherten Abrufen (letzte 3 Tage zählen dreifach). Der Verlauf liegt im Browser (IndexedDB) und wächst mit jedem Abruf.
+- Spielstile (Normal, PvP, Rollenspiel) mit je 15 Auktionshäusern (Allianz, Horde, Schwarzwasser), Auktionen und Handelswaren
+- Suche nach Itemname oder ID, Sortierung, Favoriten, Anzeige des Datenalters; neue Daten werden automatisch nachgeladen
+- Marktwert: aktueller Wert aus den günstigsten 15–30 % des Angebots (`market.js`) und 14-Tage-Wert (letzte 3 Tage zählen dreifach)
 - Händler-Flips: Auktionen unter dem Händler-Ankaufspreis
 - Schnäppchen: Angebote unter einem frei definierbaren Höchstpreis, z. B. `80% markt14`
 - Handwerk: Materialkosten, Verkaufswert und Gewinn für alle Rezepte des Forever-Builds
-- Detailansicht: alle Preisquellen, Preisverlauf, Einstellpreis-Empfehlung, Rezept mit Materialpreisen
-
-## Stündlicher Preisverlauf (GitHub Action)
-
-`.github/workflows/history.yml` ruft stündlich alle Auktionshäuser des Spielstils „Normal“ (EU) ab und speichert pro Item Marktwert, Mindestpreis und Menge: 48 Stunden stündlich, 14 Tage als Tagesmittel. Die Dateien liegen auf dem Branch `history` (immer nur ein Commit) und sind mit AES-256-GCM verschlüsselt. Der Schlüssel wird aus Blizzard Client ID und Secret abgeleitet, Tim kann den Verlauf also nur mit genau diesem Zugang lesen. Mit anderen Zugangsdaten nutzt Tim den Verlauf im Browser.
-
-Einrichtung: unter Settings, Secrets and variables, Actions die Secrets `BLIZZARD_CLIENT_ID` und `BLIZZARD_CLIENT_SECRET` anlegen. Optional als Variablen: `TIM_REGION` (Standard `eu`), `TIM_RULESETS` (Standard `Normal`, mehrere mit Komma). Wird das Secret geändert, beginnt der Verlauf neu.
+- Detailansicht: alle Preisquellen, Preisverlauf, Einstellpreis-Empfehlung, Rezept mit Materialpreisen, Kaufrechner
 
 ## Preis-Ausdrücke
 
 Preisquellen: `minbuyout`, `markt`, `markt14`, `haendler` (Händler zahlt), `vendorbuy` (Händler verkauft), `herstellung`.
 Funktionen: `min`, `max`, `avg`, `first`. Rechenzeichen `+ - * /`, Prozent (`80% markt14`) und Geldbeträge (`5g50s`).
 Beispiele: `min(vendorbuy, markt14)`, `max(5g, 2 * haendler)`.
-- Itemnamen werden im Browser zwischengespeichert
 
-## Hinweise
+## Betrieb
 
-- Blizzard aktualisiert die Auktionsdaten etwa einmal pro Stunde.
-- Client ID und Secret werden nur an `oauth.battle.net` und `*.api.blizzard.com` gesendet. Das Secret wird im `localStorage` des Browsers gespeichert, sofern „Secret speichern“ aktiv ist.
-- WoW Forever hat keine Realms. Die API-Endpunkte (`dynamic-forever-*`, `/data/wow/ruleset/...`) sind von Blizzard noch nicht offiziell dokumentiert und können sich ändern.
-- Fehlen Items in `static-forever-*`, nimmt Tim Namen aus den Classic-Era-Daten, sonst den englischen Namen aus den Spieldateien.
+| Workflow | Wann | Was |
+|---|---|---|
+| `.github/workflows/site.yml` | stündlich (Minute 17), bei Push auf `main`, manuell | `tools/collect.mjs` ruft die Auktionen ab und schreibt `data/live/`; danach wird die Website mit den Daten auf GitHub Pages veröffentlicht. Der bisherige Verlauf wird vorher von der veröffentlichten Website geladen. |
+| `.github/workflows/gamedata.yml` | täglich 05:23 UTC, manuell | `tools/gamedata.mjs` erzeugt Händlerpreise, Rezepte und englische Namen aus einem neuen Forever-Build und committet sie. |
+
+Einrichtung:
+1. Settings, Pages, Source: **GitHub Actions**.
+2. Settings, Secrets and variables, Actions: Secrets `BLIZZARD_CLIENT_ID` und `BLIZZARD_CLIENT_SECRET` (Zugang von https://develop.battle.net).
+3. Optional als Variablen: `TIM_REGION` (Standard `eu`), `TIM_RULESETS` (Standard `Normal`, mehrere mit Komma), `TIM_SITE_URL` (Standard `https://tim.starbane.de`).
+
+Veröffentlichte Dateien unter `data/live/`: `index.json` (Spielstile, Häuser, Stand), `ah-<spielstil>-<haus>.json` (Preisstufen pro Item), `hist-<spielstil>-<haus>.json` (24 Stunden stündlich, 14 Tage als Tagesmittel), `names-de_DE.json` (Itemnamen).
 
 ## Datenquellen
 
-- Auktionen, Itemnamen: Blizzard Game Data API (`dynamic-forever-*`, `static-forever-*`, ersatzweise `static-classic1x-*`)
-- Händlerpreise, Rezepte, englische Itemnamen (`data/vendor.json`, `data/recipes.json`, `data/names-en.json`): aus den Spieldateien (DB2) des WoW-Forever-Builds über [wago.tools](https://wago.tools), erzeugt von `tools/gamedata.mjs`. Die Action `.github/workflows/gamedata.yml` prüft täglich um 05:23 UTC auf einen neuen Build und committet die neuen Daten auf `main`.
-- Lückenfüller (`data/base-vendor.json`): [wow-classic-items](https://github.com/Nakroma/wow-classic-items) 2.0.1, MIT-Lizenz, Stand 2022, für Items, die im Forever-Build fehlen. Auch die Liste, welche Items Händler verkaufen, stammt von dort, weil die Spieldateien das nicht enthalten.
+- Auktionen und deutsche Itemnamen: Blizzard Game Data API (`dynamic-forever-*`, `static-forever-*`, ersatzweise `static-classic1x-*`). Die Forever-Endpunkte sind von Blizzard noch nicht offiziell dokumentiert und können sich ändern.
+- Händlerpreise, Rezepte, englische Itemnamen (`data/vendor.json`, `data/recipes.json`, `data/names-en.json`): aus den Spieldateien (DB2) des WoW-Forever-Builds über [wago.tools](https://wago.tools).
+- Lückenfüller (`data/base-vendor.json`): [wow-classic-items](https://github.com/Nakroma/wow-classic-items) 2.0.1, MIT-Lizenz, Stand 2022, für Items, die im Forever-Build fehlen, und für die Liste, welche Items Händler verkaufen.

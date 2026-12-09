@@ -200,14 +200,11 @@
   <div class="brand"><span class="word">T<span class="i">ı</span>m</span><span class="tagline">Time is money</span></div>
   <div class="spacer"></div>
   <span id="cfgInfo" class="pill"></span>
-  <button id="btnSettings" class="ghost">Einstellungen</button>
 </header>
 
 <div class="bar">
   <label class="field"><span>Spielstil</span><select id="ruleset" aria-label="Spielstil"></select></label>
   <label class="field"><span>Auktionshaus</span><select id="ahSel" aria-label="Auktionshaus"></select></label>
-  <label class="check" title="Handelswaren wie Erze, Kräuter und Verbrauchsgüter, pro Auktionshaus"><input type="checkbox" id="withComm" checked> Handelswaren</label>
-  <button id="btnLoad" class="go">Auktionen laden</button>
   <label class="field search"><span>Suche</span><input id="q" type="search" placeholder="Itemname oder ID"></label>
   <label class="check"><input type="checkbox" id="onlyFav"> Nur Favoriten</label>
 </div>
@@ -230,67 +227,24 @@
   <aside id="detail"></aside>
 </main>
 
-<dialog id="dlg">
-  <h2>Einstellungen</h2>
-  <p class="lead">Tim liest die Auktionsdaten von WoW Forever direkt über die offizielle Blizzard-API. Dafür brauchst du einen kostenlosen API-Zugang.</p>
-  <div class="form">
-    <label class="field"><span>Client ID</span><input id="cId" autocomplete="off"></label>
-    <label class="field"><span>Client Secret</span><input id="cSecret" type="password" autocomplete="off"></label>
-    <div class="two">
-      <label class="field"><span>Region</span>
-        <select id="cRegion"><option value="eu">Europa</option><option value="us">Amerika</option><option value="kr">Korea</option><option value="tw">Taiwan</option></select></label>
-      <label class="field"><span>Sprache</span>
-        <select id="cLocale"><option>de_DE</option><option>en_GB</option><option>en_US</option><option>fr_FR</option><option>es_ES</option><option>it_IT</option><option>ru_RU</option><option>pt_BR</option><option>ko_KR</option><option>zh_TW</option></select></label>
-    </div>
-    <label class="check"><input type="checkbox" id="cRemember" checked> Secret in diesem Browser speichern</label>
-  </div>
-  <p class="note">Zugang anlegen: <a href="https://develop.battle.net/access/clients" target="_blank" rel="noopener">develop.battle.net</a>, dort „Create Client“. Als Redirect-URL reicht http://localhost. Deine Daten gehen nur an oauth.battle.net und api.blizzard.com.</p>
-  <div class="actions">
-    <button id="btnClearCache" class="ghost" title="Gespeicherte Itemnamen löschen">Namens-Cache leeren</button>
-    <span class="spacer"></span>
-    <button id="btnCancel" class="ghost">Abbrechen</button>
-    <button id="btnSave" class="go">Speichern</button>
-  </div>
-</dialog>
-
 <script src="market.js"></script>
 <script>
 "use strict";
-/* ---------- Konfiguration & Zustand ---------- */
-const LS = { cfg: "wowah.cfg", token: "wowah.token", fav: "wowah.fav" };
+/* ---------- Zustand ---------- */
+// Tim liest nur veröffentlichte Daten (data/live), die eine GitHub Action stündlich von Blizzard abruft.
+const LIVE = "data/live/";
 const PAGE = 50;
 const $ = (id) => document.getElementById(id);
-
 const st = {
-  cfg: Object.assign({ id: "", secret: "", region: "eu", locale: "de_DE", remember: true },
-                     JSON.parse(localStorage.getItem(LS.cfg) || "{}")),
-  token: JSON.parse(localStorage.getItem(LS.token) || "null"),
-  rulesets: [],           // [{id, name}]
+  index: null,
   idx: new Map(),         // key -> Eintrag
-  meta: [],               // geladene Quellen
-  names: {},              // key -> {n, q, c, s, l}
-  fav: new Set(JSON.parse(localStorage.getItem(LS.fav) || "[]")),
-  sort: { k: "n", dir: -1 },
-  page: 0,
-  query: "",
-  searchKeys: null,
-  selected: null,
-  pending: new Set(),
-  loading: false,
+  house: null,            // Kopfdaten des geladenen Hauses
+  names: {},              // key -> {n, q, c, s}
+  hist: new Map(),
+  fav: new Set(JSON.parse(localStorage.getItem("wowah.fav") || "[]")),
+  page: 0, query: "", searchKeys: null, selected: null, loading: false,
 };
-
-st.cfg.version = "forever";  // Tim ist auf WoW Forever beschränkt
-const ns = () => ({ dyn: `dynamic-forever-${st.cfg.region}`, stat: `static-forever-${st.cfg.region}`, fallback: `static-classic1x-${st.cfg.region}` });
-const namesKey = () => `wowah.names.${st.cfg.region}.forever.${st.cfg.locale}`;
-const loadNames = () => { try { st.names = JSON.parse(localStorage.getItem(namesKey()) || "{}"); } catch { st.names = {}; } };
-let saveNamesT = null;
-const saveNames = () => {
-  clearTimeout(saveNamesT);
-  saveNamesT = setTimeout(() => {
-    try { localStorage.setItem(namesKey(), JSON.stringify(st.names)); } catch { /* Speicher voll */ }
-  }, 1000);
-};
-const loc = (o) => o == null ? "" : typeof o === "string" ? o : (o[st.cfg.locale] ?? o.en_US ?? o.en_GB ?? Object.values(o)[0] ?? "");
+const prefKey = (k) => `wowah.${k}.${st.index?.region || "eu"}`;
 
 /* ---------- Hilfsfunktionen ---------- */
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -307,142 +261,69 @@ function money(cu) {
   parts.push(`<span class="c">${g || s ? String(c).padStart(2, "0") : c}<i>c</i></span>`);
   return `<span class="money">${parts.join(" ")}</span>`;
 }
-const TIME_LEFT = { SHORT: "unter 30 Min.", MEDIUM: "30 Min. bis 2 Std.", LONG: "2 bis 12 Std.", VERY_LONG: "12 bis 48 Std." };
-const PET_Q = ["POOR", "COMMON", "UNCOMMON", "RARE", "EPIC", "LEGENDARY"];
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-
-/* ---------- API ---------- */
-async function getToken() {
-  if (st.token && st.token.exp > Date.now() + 60000) return st.token.v;
-  if (!st.cfg.id || !st.cfg.secret) throw new Error("Client ID oder Secret fehlt. Trag beides in den Einstellungen ein.");
-  const res = await fetch("https://oauth.battle.net/token", {
-    method: "POST",
-    headers: { Authorization: "Basic " + btoa(st.cfg.id + ":" + st.cfg.secret), "Content-Type": "application/x-www-form-urlencoded" },
-    body: "grant_type=client_credentials",
-  });
-  if (!res.ok) throw new Error(`Anmeldung bei Blizzard abgelehnt (${res.status}). Prüf Client ID und Secret.`);
-  const j = await res.json();
-  st.token = { v: j.access_token, exp: Date.now() + j.expires_in * 1000 };
-  localStorage.setItem(LS.token, JSON.stringify(st.token));
-  return st.token.v;
-}
-
-async function api(path, params = {}, onProgress = null) {
-  const url = new URL(`https://${st.cfg.region}.api.blizzard.com${path}`);
-  for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
-  for (let attempt = 0; attempt < 4; attempt++) {
-    const tok = await getToken();
-    const res = await fetch(url, { headers: { Authorization: "Bearer " + tok } });
-    if (res.status === 401) { st.token = null; continue; }
-    if (res.status === 429) { await sleep(1000 * (attempt + 1)); continue; }
-    if (!res.ok) { const e = new Error(`Blizzard-API antwortet mit ${res.status} (${url.pathname})`); e.status = res.status; throw e; }
-    const lastMod = res.headers.get("Last-Modified");
-    if (!onProgress || !res.body) return { data: await res.json(), lastMod };
-    const reader = res.body.getReader(); const chunks = []; let got = 0;
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      chunks.push(value); got += value.length; onProgress(got);
-    }
-    const buf = new Uint8Array(got); let off = 0;
-    for (const c of chunks) { buf.set(c, off); off += c.length; }
-    return { data: JSON.parse(new TextDecoder().decode(buf)), lastMod };
-  }
-  throw new Error("Blizzard-API: zu viele Anfragen oder Anmeldung fehlgeschlagen. In einer Minute erneut versuchen.");
-}
+const TIME_LEFT = {};
+const getJson = async (u) => { const r = await fetch(u, { cache: "no-cache" }); if (!r.ok) { const e = new Error(`${u}: HTTP ${r.status}`); e.status = r.status; throw e; } return r.json(); };
 
 /* ---------- Spielstile & Auktionshäuser ---------- */
-// WoW Forever hat keine Realms: Spielstile (Rulesets) mit je 15 Auktionshäusern.
-const firstArray = (o) => Array.isArray(o) ? o : Object.values(o || {}).find(Array.isArray) || [];
-const enName = (o) => typeof o === "string" ? o : (o?.en_US ?? o?.en_GB ?? "");
 const rulesetName = () => $("ruleset").selectedOptions[0]?.textContent || "";
-const houseName = () => $("ahSel").selectedOptions[0]?.textContent || "";
-const prefKey = (k) => `wowah.${k}.${st.cfg.region}`;
+const houseName = () => st.house?.name || "";
+const curRuleset = () => st.index?.rulesets.find((r) => String(r.id) === $("ruleset").value);
 
-async function loadRulesets() {
-  setStatusText("Lade Spielstile …");
-  const sel = $("ruleset"); sel.innerHTML = ""; $("ahSel").innerHTML = "";
-  const { data } = await api("/data/wow/ruleset/index", { namespace: ns().dyn });
-  st.rulesets = firstArray(data.rulesets ?? data).map((r) => ({ id: r.id, name: loc(r.name) || `Spielstil ${r.id}`, en: enName(r.name) }))
-    .filter((r) => r.id != null).sort((x, y) => x.id - y.id);
-  if (!st.rulesets.length) throw new Error("Blizzard liefert keine Spielstile für diese Region.");
-  for (const r of st.rulesets) { const o = document.createElement("option"); o.value = r.id; o.textContent = r.name; sel.appendChild(o); }
-  // Vorauswahl: zuletzt genutzt, sonst „Normal“ (laut Community-Doku ID 2)
-  const last = localStorage.getItem(prefKey("ruleset"));
-  const normal = st.rulesets.find((r) => /^normal$/i.test(r.en) || /^normal$/i.test(r.name)) || st.rulesets.find((r) => r.id === 2);
-  sel.value = st.rulesets.some((r) => String(r.id) === last) ? last : String((normal || st.rulesets[0]).id);
-  await loadHouses();
+async function loadIndex() {
+  st.index = await getJson(LIVE + "index.json");
+  const sel = $("ruleset"), last = localStorage.getItem(prefKey("ruleset"));
+  sel.innerHTML = st.index.rulesets.map((r) => `<option value="${r.id}">${esc(r.name)}</option>`).join("");
+  const normal = st.index.rulesets.find((r) => /^normal$/i.test(r.name)) || st.index.rulesets[0];
+  sel.value = st.index.rulesets.some((r) => String(r.id) === last) ? last : String(normal.id);
+  fillHouses();
 }
 
-async function loadHouses() {
-  const id = $("ruleset").value, sel = $("ahSel");
-  sel.innerHTML = "";
-  if (!id) return;
-  setStatusText("Lade Auktionshäuser …");
-  // Trailing Slash ist bei diesem Endpunkt Pflicht
-  const { data } = await api(`/data/wow/ruleset/${id}/auctions/`, { namespace: ns().dyn, locale: st.cfg.locale });
-  const houses = firstArray(data.auctions ?? data).filter((h) => h.id != null).sort((x, y) => loc(x.name).localeCompare(loc(y.name)) || x.id - y.id);
-  for (const h of houses) {
-    const o = document.createElement("option"); o.value = h.id;
-    o.textContent = `${loc(h.name) || "Auktionshaus"} (${h.id})`; sel.appendChild(o);
-  }
-  const last = localStorage.getItem(prefKey("house"));
-  if (houses.some((h) => String(h.id) === last)) sel.value = last;
-  setStatusText(houses.length ? `${rulesetName()}: ${houses.length} Auktionshäuser verfügbar.` : "Für diesen Spielstil wurde kein Auktionshaus gefunden.", !houses.length);
-  renderOnboard();
+function fillHouses() {
+  const rs = curRuleset(), sel = $("ahSel"), last = localStorage.getItem(prefKey("house"));
+  const houses = (rs?.houses || []).slice().sort((a, b) => a.name.localeCompare(b.name) || a.id - b.id);
+  sel.innerHTML = houses.map((h) => `<option value="${h.id}">${esc(h.name)} (${h.id})${h.items ? "" : ", leer"}</option>`).join("");
+  const best = houses.slice().sort((a, b) => b.items - a.items)[0];
+  sel.value = houses.some((h) => String(h.id) === last) ? last : String(best?.id ?? "");
 }
 
 /* ---------- Auktionsdaten ---------- */
-function ingest(auctions, src) {
-  for (const a of auctions) {
-    const it = a.item || {};
-    const pet = it.pet_species_id;
-    const key = pet ? "p" + pet : String(it.id);
-    let e = st.idx.get(key);
-    if (!e) { e = { key, kind: pet ? "pet" : "item", id: pet || it.id, src, rows: [], min: Infinity, qty: 0, n: 0 }; st.idx.set(key, e); }
-    const q = a.quantity || 1;
-    const unit = a.unit_price != null ? a.unit_price : (a.buyout ? a.buyout / q : null);
-    const variant = pet ? `Stufe ${it.pet_level ?? "?"}, ${({ POOR: "schlecht", COMMON: "gewöhnlich", UNCOMMON: "selten", RARE: "rar" })[PET_Q[it.pet_quality_id]] ?? ""}`
-                        : (it.bonus_lists ? "Boni " + it.bonus_lists.join(":") : "");
-    e.rows.push([unit, q, a.bid || 0, variant, a.time_left || ""]);
-    e.n++; e.qty += q;
-    if (unit != null && unit < e.min) e.min = unit;
-    if (pet && it.pet_quality_id != null) {
-      const qn = PET_Q[it.pet_quality_id];
-      if (!e.petQ || PET_Q.indexOf(qn) > PET_Q.indexOf(e.petQ)) e.petQ = qn;
+async function loadHouse() {
+  const rs = $("ruleset").value, hid = $("ahSel").value;
+  if (!rs || !hid) return;
+  localStorage.setItem(prefKey("ruleset"), rs); localStorage.setItem(prefKey("house"), hid);
+  st.loading = true; renderOnboard();
+  try {
+    const [ah, hist] = await Promise.all([getJson(`${LIVE}ah-${rs}-${hid}.json`), getJson(`${LIVE}hist-${rs}-${hid}.json`).catch(() => null)]);
+    st.idx = new Map();
+    for (const [key, [src, lv]] of Object.entries(ah.items)) {
+      const e = { key, kind: key.startsWith("p") ? "pet" : "item", id: key.replace(/^p/, ""), src: src === "c" ? "Handelsware" : "Auktion",
+        rows: lv.map(([u, q, n, b]) => [u, q, b, "", "", n]), min: Infinity, qty: 0, n: 0 };
+      for (const [u, q, n] of lv) { e.qty += q; e.n += n; if (u != null && u < e.min) e.min = u; }
+      st.idx.set(key, e);
     }
-  }
+    st.house = { ...(curRuleset()?.houses.find((h) => String(h.id) === hid) || {}), t: ah.t, auctions: ah.auctions, commodities: ah.commodities };
+    buildHistory(hist);
+    if (st.selected && !st.idx.has(st.selected) && !ext.byProduct.has(st.selected)) st.selected = null;
+    showMeta(); render(); renderDetail();
+  } catch (e) {
+    st.idx = new Map(); render();
+    setStatusText(`Daten für dieses Auktionshaus fehlen (${e.message}).`, true);
+  } finally { st.loading = false; renderOnboard(); }
 }
 
-async function loadAuctions() {
-  if (!st.cfg.id || !st.cfg.secret) { openSettings(); return; }
-  const rs = $("ruleset").value, house = $("ahSel").value;
-  if (!rs || !house) { setStatusText("Wähl Spielstil und Auktionshaus.", true); return; }
-  localStorage.setItem(prefKey("ruleset"), rs); localStorage.setItem(prefKey("house"), house);
-  $("btnLoad").disabled = true; st.loading = true;
-  st.idx.clear(); st.meta = []; st.selected = null; st.page = 0; render(); renderDetail();
-  const prog = (label) => (b) => setStatusText(`Lade ${label} … ${(b / 1048576).toFixed(1)} MB`);
-  const base = `/data/wow/ruleset/${rs}/auctions/${house}`;
-  try {
-    const r = await api(base, { namespace: ns().dyn }, prog("Auktionen"));
-    const auc = r.data.auctions || [];          // leere Häuser haben kein Feld „auctions“
-    ingest(auc, "Auktion");
-    st.meta.push({ label: "Auktionen", n: auc.length, t: r.lastMod });
-    if ($("withComm").checked) {
-      try {
-        const c = await api(base + "/commodities", { namespace: ns().dyn }, prog("Handelswaren"));
-        const com = c.data.auctions || [];
-        ingest(com, "Handelsware");
-        st.meta.push({ label: "Handelswaren", n: com.length, t: c.lastMod });
-      } catch (e) { if (e.status !== 404) throw e; }
-    }
-    await storeAndLoadHistory(Date.parse(st.meta[0]?.t) || Date.now());
-    showMeta();
-    if (st.query) await runSearch(); else render();
-    renderDetail();
-  } catch (e) {
-    setStatusText(e.message, true);
-  } finally { $("btnLoad").disabled = false; st.loading = false; renderOnboard(); }
+// Verlauf: ältere Tage als Tagesmittel, die letzten 24 Stunden stündlich
+function buildHistory(h) {
+  st.hist = new Map(); st.histDays = 0;
+  if (!h) return;
+  const add = (k, v) => { if (!st.hist.has(k)) st.hist.set(k, []); st.hist.get(k).push(v); };
+  const recent = new Set(h.hours.map(([t]) => new Date(t).toISOString().slice(0, 10)));
+  for (const [d, items] of Object.entries(h.days)) {
+    if (recent.has(d)) continue;
+    const dt = Date.parse(d + "T12:00:00Z");
+    for (const [k, [sum, n, mn, q]] of Object.entries(items)) add(k, [dt, Math.round(sum / n), mn, Math.round(q / n)]);
+  }
+  for (const [t, snap] of h.hours) for (const [k, v] of Object.entries(snap)) add(k, [t, ...v]);
+  st.histDays = Object.keys(h.days).length;
 }
 
 function ageRing(min) {
@@ -454,82 +335,43 @@ function ageRing(min) {
 }
 
 function showMeta() {
-  const chips = [`<span class="chip">${esc(st.cfg.region.toUpperCase())} ${esc(rulesetName())}</span>`, `<span class="chip">${esc(houseName())}</span>`, `<span class="chip">${nf.format(st.idx.size)} Items</span>`];
-  for (const m of st.meta) {
-    const t = m.t ? new Date(m.t) : null;
-    const age = t ? Math.max(0, Math.round((Date.now() - t) / 60000)) : null;
-    chips.push(`<span class="chip">${esc(m.label)}: ${nf.format(m.n)}</span>`);
-    if (t) chips.push(`<span class="age" title="Blizzard aktualisiert die Daten etwa stündlich">${ageRing(age)}Stand ${t.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })}, vor ${age} Min.</span>`);
-  }
-  if (st.histSrc === "server") chips.push(`<span class="chip" title="Stündlich von der GitHub Action gesammelt, verschlüsselt mit deinem Zugang. Letzter Abruf ${new Date(st.histUpdated).toLocaleString("de-DE")}">Verlauf: Server, ${st.histDaysSrv} ${st.histDaysSrv === 1 ? "Tag" : "Tage"}</span>`);
-  else if (st.histSnaps) chips.push(`<span class="chip" title="Gespeicherte Abrufe dieses Auktionshauses in diesem Browser, maximal 14 Tage">Verlauf: ${nf.format(st.histSnaps)} ${st.histSnaps === 1 ? "Abruf" : "Abrufe"} in diesem Browser</span>`);
-  if (st.histLocked) chips.push(`<span class="chip" title="Der Server-Verlauf ist mit einem anderen Blizzard-Zugang verschlüsselt">Server-Verlauf gesperrt</span>`);
+  const h = st.house; if (!h) return;
+  const age = Math.max(0, Math.round((Date.now() - h.t) / 60000));
+  const chips = [
+    `<span class="chip">${esc(st.index.region.toUpperCase())} ${esc(rulesetName())}</span>`,
+    `<span class="chip">${esc(h.name || "")}</span>`,
+    `<span class="chip">${nf.format(st.idx.size)} Items</span>`,
+    `<span class="chip">${nf.format(h.auctions || 0)} Auktionen, ${nf.format(h.commodities || 0)} Handelswaren</span>`,
+    `<span class="age" title="Tim holt die Daten stündlich von Blizzard">${ageRing(age)}Stand ${new Date(h.t).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })}, vor ${age} Min.</span>`,
+  ];
+  if (st.histDays) chips.push(`<span class="chip" title="Marktwert-Verlauf, maximal 14 Tage">Verlauf: ${st.histDays} ${st.histDays === 1 ? "Tag" : "Tage"}</span>`);
+  if (h.stale) chips.push('<span class="chip" title="Beim letzten Abruf war Blizzard für dieses Haus nicht erreichbar">älterer Stand</span>');
   if (!st.idx.size) chips.push("<span>Dieses Auktionshaus ist leer. Wähl ein anderes.</span>");
   setStatus(chips.join(""));
 }
 
-/* ---------- Namen auflösen ---------- */
-async function fetchInfo(key) {
-  const e = st.idx.get(key);
-  const isPet = key.startsWith("p");
-  const id = isPet ? key.slice(1) : key;
+/* ---------- Namen ---------- */
+const Q_BY_ID = ["POOR", "COMMON", "UNCOMMON", "RARE", "EPIC", "LEGENDARY", "ARTIFACT", "HEIRLOOM"];
+async function loadNames() {
   try {
-    let data;
-    try { ({ data } = await api(isPet ? `/data/wow/pet/${id}` : `/data/wow/item/${id}`, { namespace: ns().stat, locale: st.cfg.locale })); }
-    catch (err) {
-      // Viele Forever-Items fehlen (noch) in static-forever: Namen aus Classic Era nehmen
-      if (err.status !== 404 || isPet) throw err;
-      ({ data } = await api(`/data/wow/item/${id}`, { namespace: ns().fallback, locale: st.cfg.locale }));
-    }
-    st.names[key] = isPet
-      ? { n: loc(data.name), q: e?.petQ || "COMMON", c: "Haustier", s: loc(data.battle_pet_type?.name) }
-      : { n: loc(data.name), q: data.quality?.type, c: loc(data.item_class?.name), s: loc(data.item_subclass?.name), l: data.level, v: data.sell_price || undefined };
-  } catch (err) {
-    const en = ext.namesEn[id];
-    if (err.status === 404) st.names[key] = en ? { n: en[0], q: ["POOR", "COMMON", "UNCOMMON", "RARE", "EPIC", "LEGENDARY", "ARTIFACT", "HEIRLOOM"][en[1]] || "COMMON", c: "", s: "" }
-      : { n: `#${id} (unbekannt)`, q: "POOR", c: "", s: "" };
-    else throw err;
+    const n = await getJson(`${LIVE}names-${st.index?.locale || "de_DE"}.json`);
+    for (const [k, [name, q, c, s]] of Object.entries(n)) st.names[k] = { n: name, q, c, s };
+  } catch { /* Namen folgen beim nächsten Lauf */ }
+}
+// Fehlende Namen: englischer Name aus den Spieldateien
+function resolve(keys) {
+  for (const k of keys) {
+    if (st.names[k]) continue;
+    const en = ext.namesEn[k.replace(/^p/, "")];
+    if (en && !k.startsWith("p")) st.names[k] = { n: en[0], q: Q_BY_ID[en[1]] || "COMMON", c: "", s: "" };
   }
 }
 
-async function resolve(keys) {
-  const todo = keys.filter((k) => !st.names[k] && !st.pending.has(k));
-  if (!todo.length) return;
-  todo.forEach((k) => st.pending.add(k));
-  let i = 0;
-  const worker = async () => {
-    while (i < todo.length) {
-      const k = todo[i++];
-      try { await fetchInfo(k); } catch (e) { console.warn(k, e); }
-      st.pending.delete(k);
-    }
-  };
-  await Promise.all(Array.from({ length: 8 }, worker));
-  saveNames(); render(false);
-}
-
 /* ---------- Suche ---------- */
-async function runSearch() {
+function runSearch() {
   const q = st.query.trim();
-  st.searchKeys = null; st.page = 0;
-  if (!q) { render(); return; }
-  if (/^\d+$/.test(q)) { st.searchKeys = new Set([q]); render(); return; }
+  st.searchKeys = /^\d+$/.test(q) ? new Set([q]) : null; st.page = 0;
   render();
-  if (!st.idx.size) return;
-  try {
-    const found = new Set();
-    for (let page = 1; page <= 3; page++) {
-      const { data } = await api("/data/wow/search/item", { namespace: ns().stat, [`name.${st.cfg.locale}`]: q, orderby: "id", _pageSize: 1000, _page: page });
-      for (const r of data.results || []) {
-        const d = r.data, key = String(d.id);
-        if (!st.names[key]) st.names[key] = { n: loc(d.name), q: d.quality?.type, c: loc(d.item_class?.name), s: loc(d.item_subclass?.name), l: d.level };
-        if (st.idx.has(key)) found.add(key);
-      }
-      if (!data.pageCount || page >= data.pageCount) break;
-    }
-    if (st.query.trim() !== q) return;
-    st.searchKeys = found; saveNames(); render();
-  } catch (e) { setStatusText("Suche fehlgeschlagen: " + e.message, true); }
 }
 
 /* ---------- Zusatzdaten: Händlerpreise & Rezepte ---------- */
@@ -547,69 +389,7 @@ async function loadExtData() {
   } catch (e) { ext.err = "Händlerpreise und Rezepte konnten nicht geladen werden. Diese Funktionen gehen nur über die Website (tim.starbane.de), nicht als lokal geöffnete Datei."; }
 }
 
-/* ---------- Preisverlauf (IndexedDB, 14 Tage) ---------- */
-const DAY = 86400000, KEEP_DAYS = 14;
-const histKey = () => `${st.cfg.region}|${$("ruleset").value}|${$("ahSel").value}`;
-let dbP = null;
-const idb = () => dbP ||= new Promise((res, rej) => {
-  const r = indexedDB.open("tim", 1);
-  r.onupgradeneeded = () => r.result.createObjectStore("snap", { keyPath: ["h", "t"] });
-  r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
-});
-const idbReq = (r) => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
-
-/* ---------- Verlauf vom Server (GitHub Action, verschlüsselt) ---------- */
-const HISTORY_URL = "https://raw.githubusercontent.com/DieDreiBeiden/tim-wow/history/";
-async function loadServerHistory() {
-  const file = `${st.cfg.region}-${$("ruleset").value}-${$("ahSel").value}.bin`;
-  let res;
-  try { res = await fetch(HISTORY_URL + file, { cache: "no-cache" }); } catch { return null; }
-  if (!res.ok) return null;
-  const buf = new Uint8Array(await res.arrayBuffer());
-  if (new TextDecoder().decode(buf.subarray(0, 4)) !== "TIM1") return null;
-  try {
-    const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(`${st.cfg.id}:${st.cfg.secret}`), "PBKDF2", false, ["deriveKey"]);
-    const key = await crypto.subtle.deriveKey({ name: "PBKDF2", salt: buf.subarray(4, 20), iterations: 200000, hash: "SHA-256" }, base, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
-    const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: buf.subarray(20, 32) }, key, buf.subarray(32));
-    const json = await new Response(new Blob([plain]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
-    return JSON.parse(json);
-  } catch { return { locked: true }; }   // anderer Zugang: Verlauf gehört nicht zu diesen Zugangsdaten
-}
-
-async function storeAndLoadHistory(t) {
-  st.hist = new Map(); st.histSrc = "lokal";
-  const srv = await loadServerHistory();
-  st.histLocked = !!srv?.locked;
-  if (srv && !srv.locked) {
-    // Ältere Tage als Tagesmittel, die letzten 48 Stunden stündlich
-    const recent = new Set(srv.hours.map(([ht]) => new Date(ht).toISOString().slice(0, 10)));
-    const add = (k, v) => { if (!st.hist.has(k)) st.hist.set(k, []); st.hist.get(k).push(v); };
-    for (const [d, items] of Object.entries(srv.days)) {
-      if (recent.has(d)) continue;
-      const dt = Date.parse(d + "T12:00:00Z");
-      for (const [k, [sum, n, mn, q]] of Object.entries(items)) add(k, [dt, Math.round(sum / n), mn, Math.round(q / n)]);
-    }
-    for (const [ht, snap] of srv.hours) for (const [k, v] of Object.entries(snap)) add(k, [ht, ...v]);
-    if (t > srv.t) for (const e of st.idx.values()) { const mk = marketNow(e); if (mk != null) add(e.key, [t, mk, isFinite(e.min) ? e.min : null, e.qty]); }
-    st.histSrc = "server"; st.histSnaps = srv.hours.length; st.histDaysSrv = Object.keys(srv.days).length; st.histUpdated = srv.t;
-    return;
-  }
-  try {
-    const db = await idb(), h = histKey(), cut = Date.now() - KEEP_DAYS * DAY;
-    const m = {};
-    for (const e of st.idx.values()) { const mk = marketNow(e); if (mk != null) m[e.key] = [mk, isFinite(e.min) ? e.min : null, e.qty]; }
-    const tx = db.transaction("snap", "readwrite"), os = tx.objectStore("snap");
-    os.put({ h, t, m });
-    os.delete(IDBKeyRange.bound([h, 0], [h, cut]));
-    await new Promise((res, rej) => { tx.oncomplete = res; tx.onerror = () => rej(tx.error); });
-    const snaps = await idbReq(db.transaction("snap").objectStore("snap").getAll(IDBKeyRange.bound([h, cut], [h, Number.MAX_SAFE_INTEGER])));
-    st.histSnaps = snaps.length;
-    for (const s of snaps) for (const [k, v] of Object.entries(s.m)) {
-      if (!st.hist.has(k)) st.hist.set(k, []);
-      st.hist.get(k).push([s.t, v[0], v[1], v[2]]);
-    }
-  } catch (e) { console.warn("Verlauf nicht verfügbar", e); st.histSnaps = 0; }
-}
+const DAY = 86400000;
 
 /* ---------- Preisquellen ---------- */
 // Marktwert aus dem aktuellen Angebot, Berechnung in market.js (gleich wie in der GitHub Action)
@@ -862,16 +642,11 @@ function currentList() {
 function renderOnboard() {
   const box = $("onboard");
   if (st.idx.size) { box.innerHTML = ""; return; }
-  if (st.loading) { box.innerHTML = '<div class="notice">Auktionen werden geladen. Die Handelswaren sind eine große Datei, das kann einige Sekunden dauern.</div>'; return; }
-  const s1 = !!(st.cfg.id && st.cfg.secret), s2 = !!$("ahSel").value;
+  if (st.loading) { box.innerHTML = '<div class="notice">Auktionen werden geladen …</div>'; return; }
   box.innerHTML = `<div class="onboard">
     <h2>Das Auktionshaus, ohne einzuloggen.</h2>
-    <p>Tim zeigt dir Preise und Angebote aus WoW Forever direkt aus der Blizzard-API, findet Händler-Flips und Schnäppchen und rechnet aus, welche Rezepte sich lohnen.</p>
-    <ol class="steps">
-      <li class="${s1 ? "done" : ""}"><div><b>API-Zugang eintragen</b><span>${s1 ? "Erledigt." : 'Client ID und Secret unter <button class="ghost" data-act="settings" style="padding:2px 8px">Einstellungen</button>'}</span></div></li>
-      <li class="${s2 ? "done" : ""}"><div><b>Spielstil und Auktionshaus wählen</b><span>Normal ist vorausgewählt. Jeder Spielstil hat Auktionshäuser für Allianz, Horde und Schwarzwasser.</span></div></li>
-      <li><div><b>Auktionen laden</b><span>Jeder Abruf wird gespeichert. Daraus entsteht der Marktwert der letzten 14 Tage.</span></div></li>
-    </ol></div>`;
+    <p>Tim holt die Auktionsdaten aus WoW Forever jede Stunde von Blizzard, berechnet Marktwerte aus den letzten 14 Tagen, findet Händler-Flips und Schnäppchen und rechnet aus, welche Rezepte sich lohnen.</p>
+    ${st.noData ? "<p>Sobald der erste stündliche Abruf gelaufen ist, erscheinen hier die Angebote.</p>" : ""}</div>`;
 }
 
 function renderTabs() {
@@ -1010,43 +785,11 @@ function renderDetail(fetchIfNeeded = true) {
   $("calcN").addEventListener("input", calc); calc();
 }
 
-/* ---------- Einstellungen ---------- */
-function applyCfgUi() {
-  $("cfgInfo").textContent = `${st.cfg.region.toUpperCase()}, WoW Forever`;
-}
-function openSettings() {
-  $("cId").value = st.cfg.id; $("cSecret").value = st.cfg.secret; $("cRegion").value = st.cfg.region;
-  $("cLocale").value = st.cfg.locale; $("cRemember").checked = st.cfg.remember;
-  $("dlg").showModal();
-}
-async function saveSettings() {
-  const sig = () => JSON.stringify([st.cfg.id, st.cfg.secret, st.cfg.region, st.cfg.locale]);
-  const old = sig();
-  Object.assign(st.cfg, { id: $("cId").value.trim(), secret: $("cSecret").value.trim(), region: $("cRegion").value,
-    locale: $("cLocale").value, remember: $("cRemember").checked });
-  const persist = { ...st.cfg }; delete persist.version; if (!persist.remember) persist.secret = "";
-  localStorage.setItem(LS.cfg, JSON.stringify(persist));
-  $("dlg").close();
-  if (old !== sig()) {
-    st.token = null; localStorage.removeItem(LS.token);
-    st.idx.clear(); st.meta = []; st.selected = null;
-    loadNames(); applyCfgUi(); render(); renderDetail();
-    await init();
-  } else renderOnboard();
-}
-
 /* ---------- Events ---------- */
-$("btnSettings").onclick = openSettings;
-$("btnCancel").onclick = () => $("dlg").close();
-$("btnSave").onclick = saveSettings;
-$("btnClearCache").onclick = () => { localStorage.removeItem(namesKey()); st.names = {}; render(); setStatusText("Namens-Cache geleert."); };
-$("btnLoad").onclick = loadAuctions;
-$("ruleset").addEventListener("change", async () => {
-  localStorage.setItem(prefKey("ruleset"), $("ruleset").value);
-  try { await loadHouses(); } catch (e) { setStatusText(e.message, true); }
-});
+$("ruleset").addEventListener("change", () => { fillHouses(); loadHouse(); });
+$("ahSel").addEventListener("change", loadHouse);
 let qT = null;
-$("q").addEventListener("input", () => { clearTimeout(qT); qT = setTimeout(() => { st.query = $("q").value; runSearch(); }, 450); });
+$("q").addEventListener("input", () => { clearTimeout(qT); qT = setTimeout(() => { st.query = $("q").value; runSearch(); }, 250); });
 $("onlyFav").onchange = () => { st.page = 0; render(); };
 $("prev").onclick = () => { st.page--; render(); $("listWrap").scrollTop = 0; };
 $("next").onclick = () => { st.page++; render(); $("listWrap").scrollTop = 0; };
@@ -1057,7 +800,6 @@ document.addEventListener("change", (ev) => {
 });
 document.addEventListener("keydown", (ev) => { if (ev.key === "Enter" && ev.target.dataset?.expr) ev.target.dispatchEvent(new Event("change", { bubbles: true })); });
 document.addEventListener("click", (ev) => {
-  if (ev.target.closest('[data-act="settings"]')) { openSettings(); return; }
   const th = ev.target.closest("#thead th.sort");
   if (th) {
     const k = th.dataset.k, cur = curSort();
@@ -1070,7 +812,7 @@ document.addEventListener("click", (ev) => {
   if (fav) {
     const k = fav.dataset.fav;
     st.fav.has(k) ? st.fav.delete(k) : st.fav.add(k);
-    localStorage.setItem(LS.fav, JSON.stringify([...st.fav]));
+    localStorage.setItem("wowah.fav", JSON.stringify([...st.fav]));
     render(false); if (st.selected === k) renderDetail(false); return;
   }
   const tr = ev.target.closest("#rows tr[data-k]");
@@ -1078,13 +820,33 @@ document.addEventListener("click", (ev) => {
 });
 
 /* ---------- Start ---------- */
-async function init() {
-  applyCfgUi(); renderTabs(); renderOnboard(); renderDetail();
-  if (!st.cfg.id || !st.cfg.secret) { setStatusText("Noch kein API-Zugang eingetragen."); return; }
-  try { await loadRulesets(); }
-  catch (e) { setStatusText(e.message, true); }
+async function refreshIfNewer() {
+  try {
+    const idx = await getJson(LIVE + "index.json");
+    if (idx.updated !== st.index?.updated) {
+      const rs = $("ruleset").value, hid = $("ahSel").value;
+      st.index = idx; await loadNames(); fillHouses();
+      $("ruleset").value = rs; fillHouses(); $("ahSel").value = hid;
+      await loadHouse();
+    } else showMeta();
+  } catch { /* nächster Versuch in 5 Minuten */ }
 }
-loadNames(); renderTabs(); render(); loadExtData().then(() => { renderTabs(); render(false); }); init();
+async function init() {
+  renderTabs(); renderOnboard(); renderDetail();
+  $("cfgInfo").textContent = "WoW Forever";
+  try {
+    await Promise.all([loadExtData(), loadIndex()]);
+    $("cfgInfo").textContent = `${st.index.region.toUpperCase()}, WoW Forever`;
+    await loadNames();
+    renderTabs();
+    await loadHouse();
+    setInterval(refreshIfNewer, 5 * 60000);
+  } catch (e) {
+    st.noData = true; renderOnboard();
+    setStatusText(e.status === 404 ? "Noch keine Auktionsdaten veröffentlicht. Der stündliche Abruf hat noch nicht stattgefunden." : `Daten konnten nicht geladen werden: ${e.message}`, true);
+  }
+}
+init();
 </script>
 </body>
 </html>
