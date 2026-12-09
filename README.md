@@ -7,7 +7,11 @@ Auktionshaus-Browser für **WoW Forever**, ohne Login. Wie bei TradeSkillMaster 
 - Spielstile (Normal, PvP, Rollenspiel) mit je 15 Auktionshäusern (Allianz, Horde, Schwarzwasser), Auktionen und Handelswaren
 - Suche nach Itemname oder ID, Sortierung, Favoriten, Anzeige des Datenalters; neue Daten werden automatisch nachgeladen
 - Marktwert: aktueller Wert aus den günstigsten 15–30 % der Auktionen, gezählt nach Auktionen wie bei TSM (`market.js`) und 14-Tage-Wert (letzte 3 Tage zählen dreifach)
-- Händler-Flips: Auktionen unter dem Händler-Ankaufspreis
+- Kategorien wie im WoW-Auktionshaus (Itemklasse, Unterklasse, Platz) mit Filtern für Qualität, Stufe, Platz, "in Rezepten verwendet" und Händlerware
+- Berufe: pro Beruf Materialien, Muster im AH und lohnende Rezepte bis zum eigenen Skill
+- Händler-Flips: Auktionen unter dem Händler-Ankaufspreis (keine AH-Gebühr)
+- Händler → AH: beim Händler kaufen und im AH verkaufen, nach 5 % Gebühr
+- Entzaubern: erwartete Ausbeute nach den Classic-Tabellen (`data/disenchant.json`), Materialwert nach 5 % Gebühr, gegen den Kaufpreis
 - Schnäppchen: Angebote unter einem frei definierbaren Höchstpreis, z. B. `80% markt14`
 - Handwerk: Materialkosten, Verkaufswert und Gewinn für alle Rezepte des Forever-Builds
 - Detailansicht: alle Preisquellen, Preisverlauf, Einstellpreis-Empfehlung, Rezept mit Materialpreisen, Kaufrechner
@@ -36,7 +40,9 @@ Veröffentlichte Dateien unter `data/live/`: `index.json` (Spielstile, Häuser, 
 
 - Auktionen und deutsche Itemnamen: Blizzard Game Data API (`dynamic-forever-*`, `static-forever-*`, ersatzweise `static-classic1x-*`). Die Forever-Endpunkte sind von Blizzard noch nicht offiziell dokumentiert und können sich ändern.
 - Händlerpreise, Rezepte, englische Itemnamen (`data/vendor.json`, `data/recipes.json`, `data/names-en.json`): aus den Spieldateien (DB2) des WoW-Forever-Builds über [wago.tools](https://wago.tools).
-- Lückenfüller (`data/base-vendor.json`): [wow-classic-items](https://github.com/Nakroma/wow-classic-items) 2.0.1, MIT-Lizenz, Stand 2022, für Items, die im Forever-Build fehlen, und für die Liste, welche Items Händler verkaufen.
+- Item-Eigenschaften (`data/items.json`: Klasse, Platz, Item-Level, Qualität, Stufe, entzauberbar): aus `Item`, `ItemSparse` und `ItemDisenchantLoot` des Forever-Builds; Werte, die `ItemSparse` nicht führt, aus `data/base-items.json`.
+- Nötiger Rezept-Skill: Der Forever-Build führt ihn nicht (fast immer 1). Er stammt aus `data/base-items.json` (wow-classic-items); wo er fehlt, zeigt Tim `?`.
+- Lückenfüller (`data/base-vendor.json`, `data/base-items.json`): [wow-classic-items](https://github.com/Nakroma/wow-classic-items) 2.0.1, MIT-Lizenz, Stand 2022, für Items, die im Forever-Build fehlen, und für die Liste, welche Items Händler verkaufen.
 
 ## Auktionshäuser in WoW Forever
 

@@ -74,7 +74,47 @@
   .age svg { transform: rotate(-90deg); }
 
   /* Hauptbereich */
-  main { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 440px; gap: 16px; padding: 0 24px 24px; min-height: 0; }
+  main { flex: 1; display: grid; grid-template-columns: 250px minmax(0, 1fr) 400px; gap: 16px; padding: 0 24px 24px; min-height: 0; }
+  /* Navigation links */
+  #nav { background: var(--deep); border: 1px solid var(--seam-soft); border-radius: var(--r-l); overflow: auto; min-height: 0; }
+  #nav summary { display: none; }
+  #navInner { padding: 12px 8px 16px; display: grid; gap: 16px; }
+  .nh { font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--haze); padding: 0 10px 4px; }
+  .nb { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; min-height: 36px; padding: 0 10px; border: none; border-radius: var(--r-s); background: none; cursor: pointer; text-align: left; color: var(--text); }
+  .nb:hover { background: var(--seam-soft); }
+  .nb.on { background: var(--seam-soft); font-weight: 600; box-shadow: inset 3px 0 0 var(--gold); }
+  .nb .cnt { color: var(--haze); font-size: 12px; font-weight: 400; }
+  .nb .badge { background: #2a3466; color: var(--gold); font-size: 11px; font-weight: 700; border-radius: 999px; padding: 1px 8px; }
+  .nsub { margin: 2px 0 6px 14px; padding-left: 8px; border-left: 1px solid var(--seam); display: grid; gap: 1px; }
+  .nsub .nb { min-height: 32px; font-size: 14px; color: var(--haze); }
+  .nsub .nb.on { color: var(--gold); background: #2a2614; box-shadow: none; }
+  /* Kopf der Ansicht, Filter, Karten */
+  .vhead { padding: 14px 14px 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; border-bottom: 1px solid var(--seam-soft); }
+  .vhead h2 { margin: 0; font: 700 22px/1.2 var(--display); letter-spacing: -.3px; }
+  .vhead .crumb { color: var(--haze); font-size: 13px; }
+  .vhead .skill { margin-left: auto; display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--haze); }
+  .vhead .skill input[type=range] { accent-color: var(--gold); width: 180px; }
+  .vhead .skill b { color: var(--text); min-width: 3ch; display: inline-block; }
+  .ptabs { display: flex; flex-wrap: wrap; gap: 4px; width: 100%; margin-top: 4px; }
+  .ptab { background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 12px 8px; cursor: pointer; color: var(--haze); font-weight: 600; }
+  .ptab.on { color: var(--text); border-bottom-color: var(--gold); }
+  .ptab span { font-weight: 400; color: var(--haze); margin-left: 4px; }
+  .filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--seam-soft); }
+  .filters .field { height: 34px; padding: 0 10px; } .filters .field input { width: 44px; }
+  .fchip { height: 34px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--seam); background: var(--deeper); cursor: pointer; font-size: 13px; }
+  .fchip[aria-pressed="true"] { border-color: var(--gold); color: var(--gold); background: #2a2614; }
+  #cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; padding: 14px; }
+  .card { background: var(--deeper); border: 1px solid var(--seam-soft); border-radius: var(--r-m); padding: 12px 14px; }
+  .card h3 { margin: 0 0 2px; font: 600 15px var(--display); }
+  .card p { margin: 0 0 8px; font-size: 12px; color: var(--haze); }
+  .crow { display: flex; align-items: center; gap: 8px; min-height: 36px; border-top: 1px solid var(--seam-soft); cursor: pointer; font-size: 13px; }
+  .crow:hover { background: var(--seam-soft); }
+  .crow .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+  .crow .aux { color: var(--haze); font-size: 12px; }
+  .tag { font-size: 11px; font-weight: 700; padding: 1px 8px; border-radius: 999px; background: #2a3466; color: var(--silver); }
+  .tag.v { background: #2a2614; color: var(--gold); }
+  .dim { opacity: .5; }
+  .card .more { margin: 8px 0 0; }
   .list { background: var(--deep); border: 1px solid var(--seam-soft); border-radius: var(--r-l); overflow: auto; min-height: 0; }
   table { width: 100%; border-collapse: collapse; }
   th, td { text-align: left; padding: 10px 14px; white-space: nowrap; }
@@ -113,7 +153,7 @@
   .expr-field { height: 36px; } .expr-field input { width: 220px; font-variant-ligatures: none; }
   .expr-field.bad { border-color: var(--err); }
   .expr-err { color: var(--err); font-size: 12px; margin-top: 6px; }
-  #table thead th { top: 47px; }
+  #table thead th { top: 0; }
   .pos .money .g, .pos .money .s, .pos .money .c { color: var(--ok); }
   .neg .money .g, .neg .money .s, .neg .money .c, .neg { color: var(--err); }
   .sources td { padding: 6px 8px; }
@@ -180,8 +220,13 @@
   .note { font-size: 13px; color: var(--haze); margin: 16px 0 0; }
   .actions { display: flex; gap: 10px; margin-top: 24px; }
 
+  @media (max-width: 1280px) {
+    main { grid-template-columns: 230px minmax(0, 1fr); }
+    aside { grid-column: 1 / -1; }
+  }
   @media (max-width: 1000px) {
     main { grid-template-columns: 1fr; }
+    #nav summary { display: block; padding: 12px 16px; cursor: pointer; font-weight: 600; }
     aside { max-height: none; }
     .tagline { display: none; }
   }
@@ -217,10 +262,13 @@
 <div id="status"></div>
 
 <main>
+  <nav id="nav" data-l-aria="Navigation" aria-label="Navigation"><details id="navBox" open><summary data-l="Kategorien, Berufe und Werkzeuge">Kategorien, Berufe und Werkzeuge</summary><div id="navInner"></div></details></nav>
   <section class="list" id="listWrap">
     <div id="onboard"></div>
-    <div class="tabs" id="tabs" role="tablist" data-l-aria="Ansicht" aria-label="Ansicht"></div>
+    <div class="vhead" id="vhead"></div>
     <div class="viewbar" id="viewbar" hidden></div>
+    <div class="filters" id="filters" hidden></div>
+    <div id="cards" hidden></div>
     <table id="table" hidden>
       <thead id="thead"></thead>
       <tbody id="rows"></tbody>
@@ -291,6 +339,23 @@ const EN = {
   "Noch keine Auktionsdaten veröffentlicht. Der stündliche Abruf hat noch nicht stattgefunden.": "No auction data published yet. The hourly fetch has not run yet.", "Daten konnten nicht geladen werden: {0}": "Data could not be loaded: {0}",
   "Normal": "Normal", "Rollenspiel": "Roleplay", "Rollenspiel-PvP": "Roleplay PvP",
 };
+Object.assign(EN, {
+  "Materialien": "Materials",
+  "Kategorien, Berufe und Werkzeuge": "Categories, professions and tools", "Navigation": "Navigation", "Kategorien": "Categories", "Berufe": "Professions", "Gewinn finden": "Find profit",
+  "Stufe": "Level", "Trend": "Trend", "Händler → AH": "Vendor → AH",
+  "Items, die ein Händler billiger verkauft, als sie im Auktionshaus nach 5 % Gebühr einbringen. Die Einstellkaution bekommst du beim Verkauf zurück; bleibt ein Item liegen, ist sie verloren. Manche Händlerware gibt es nur in begrenzter Stückzahl.": "Items a vendor sells for less than they fetch on the auction house after the 5% cut. You get the deposit back when the item sells; if it does not sell, the deposit is lost. Some vendor goods are limited in supply.",
+  "Verkaufspreis": "Sale price", "Verkauf im AH": "AH sale", "Gewinn / Stück": "Profit / unit", "Marge": "Margin", "Entzaubern": "Disenchanting",
+  "Ausrüstung, deren erwartete Ausbeute beim Entzaubern mehr bringt als der Kaufpreis. Ausbeute nach den Classic-Tabellen, Materialwert abzüglich 5 % Gebühr. Einzelne Entzauberungen streuen stark; der Skill ist ein Richtwert.": "Gear whose expected disenchant yield is worth more than its price. Yield from the Classic tables, material value minus the 5% cut. Single disenchants vary a lot; the skill is a guide value.",
+  "Materialwert": "Material value", "Item-Level": "Item level", "Skill ca.": "Skill approx.", "Ausbeute": "Yield",
+  "In Rezepten": "In recipes", "Günstigster Bezug": "Cheapest source", "Lernbar ab": "Learnable at", "Muster im AH": "Patterns on AH", "Herstellen": "Craft", "Übersicht": "Overview",
+  "Mein Skill": "My skill", "Filter": "Filter", "Qualität": "Quality", "alle": "all", "Schlecht": "Poor", "Verbreitet": "Common", "Selten": "Uncommon", "Rar": "Rare", "Episch": "Epic",
+  "Stufe von": "Level from", "Stufe bis": "Level to", "Platz": "Slot", "Für Rezepte gebraucht": "Used in recipes", "Händler verkauft es": "Sold by vendors",
+  "AH": "AH", "Händler": "Vendor", "Alle {0} anzeigen": "Show all {0}", "Gerade nichts gefunden.": "Nothing found right now.",
+  "Reagenzien der Rezepte bis Skill {0}, mit dem günstigeren Bezugsweg.": "Reagents of recipes up to skill {0}, with the cheaper source.",
+  "Blass: mit deinem Skill noch nicht lernbar.": "Faded: not learnable at your skill yet.", "ab {0}": "from {0}", "Dieser Beruf hat keine Muster.": "This profession has no patterns.",
+  "Lohnt sich jetzt": "Worth it now", "Gewinn pro Herstellung nach 5 % Gebühr, Rezepte bis Skill {0}.": "Profit per craft after the 5% cut, recipes up to skill {0}.",
+  "Gebraucht von": "Used by", "Item-Level {0}, Skill ca. {1}": "Item level {0}, skill approx. {1}", "Erwartungswert nach 5 % Gebühr. Ausbeute nach den Classic-Tabellen.": "Expected value after the 5% cut. Yield from the Classic tables.",
+});
 const L = (s, ...a) => String(LANG === "en" ? EN[s] ?? s : s).replace(/\{(\d)\}/g, (_, i) => a[i] ?? "");
 const LOCALE = () => LANG === "en" ? "en-GB" : "de-DE";
 function applyStatic() {
@@ -304,7 +369,7 @@ async function setLang(l) {
   if (l === LANG) return;
   LANG = l; localStorage.setItem("wowah.lang", l); nf = new Intl.NumberFormat(LOCALE());
   applyStatic(); renderTabs();
-  if (st.index) { fillRulesets(); fillHouses(); st.names = {}; await loadNames(); showMeta(); }
+  if (st.index) { fillRulesets(); fillHouses(); st.names = {}; await loadNames(); buildCats(); renderTabs(); showMeta(); }
   renderOnboard(); render(); renderDetail(false);
 }
 
@@ -370,6 +435,7 @@ async function loadHouse() {
     }
     st.house = { ...(curRuleset()?.houses.find((h) => String(h.id) === hid) || {}), t: ah.t, auctions: ah.auctions, commodities: ah.commodities };
     buildHistory(hist);
+    buildCats(); computeCounts(); renderTabs();
     if (st.selected && !st.idx.has(st.selected) && !ext.byProduct.has(st.selected)) st.selected = null;
     showMeta(); render(); renderDetail();
   } catch (e) {
@@ -446,14 +512,17 @@ const PROF_DE = { Blacksmithing: "Schmiedekunst", Tailoring: "Schneiderei", Leat
   Alchemy: "Alchemie", Cooking: "Kochkunst", Enchanting: "Verzauberkunst", Mining: "Bergbau", "First Aid": "Erste Hilfe" };
 const profName = (k) => LANG === "en" ? k : PROF_DE[k] || k;
 const AH_CUT = 0.05; // Auktionshausgebühr auf Verkäufe (Classic: 5 %)
-const ext = { vendor: null, recipes: [], byProduct: new Map(), namesEn: {}, meta: null, err: null };
+const ext = { vendor: null, recipes: [], byProduct: new Map(), namesEn: {}, meta: null, err: null, items: {}, de: null, usedBy: new Map() };
 
 async function loadExtData() {
   try {
-    const [v, r, n, m] = await Promise.all(["data/vendor.json", "data/recipes.json", "data/names-en.json", "data/gamedata.json"].map((u) => fetch(u).then((x) => { if (!x.ok) throw new Error(u); return x.json(); })));
-    ext.vendor = v; ext.namesEn = n; ext.meta = m;
+    const [v, r, n, m, it, de] = await Promise.all(["data/vendor.json", "data/recipes.json", "data/names-en.json", "data/gamedata.json", "data/items.json", "data/disenchant.json"].map((u) => fetch(u).then((x) => { if (!x.ok) throw new Error(u); return x.json(); })));
+    ext.vendor = v; ext.namesEn = n; ext.meta = m; ext.items = it; ext.de = de;
     ext.recipes = r.recipes.map(([p, prof, skill, a, b, reag]) => ({ p: String(p), prof, skill, yield: (a + b) / 2, reag: reag.map(([id, n]) => [String(id), n]) }));
-    for (const [i, rc] of ext.recipes.entries()) { if (!ext.byProduct.has(rc.p)) ext.byProduct.set(rc.p, []); ext.byProduct.get(rc.p).push(i); }
+    for (const [i, rc] of ext.recipes.entries()) {
+      if (!ext.byProduct.has(rc.p)) ext.byProduct.set(rc.p, []); ext.byProduct.get(rc.p).push(i);
+      for (const [id] of rc.reag) { if (!ext.usedBy.has(id)) ext.usedBy.set(id, new Map()); const u = ext.usedBy.get(id); u.set(rc.prof, (u.get(rc.prof) || 0) + 1); }
+    }
   } catch (e) { ext.err = "Händlerpreise und Rezepte konnten nicht geladen werden. Diese Funktionen gehen nur über die Website (tim.starbane.de), nicht als lokal geöffnete Datei."; } // Übersetzung beim Anzeigen
 }
 
@@ -566,14 +635,14 @@ function craftCost(key, depth = 0) {
 }
 
 /* ---------- Werkzeug-Einstellungen ---------- */
-const TOOLS_DEFAULT = { deal: "80% markt14", mat: "min(vendorbuy, markt14)", value: "markt14", minVendor: 0, minDeal: 1, minCraft: 1, prof: "" };
+const TOOLS_DEFAULT = { deal: "80% markt14", mat: "min(vendorbuy, markt14)", value: "markt14", vah: "min(minbuyout, markt14)", deMat: "markt14", minVendor: 0, minDeal: 1, minCraft: 1, minVah: 0, minDe: 0.1, prof: "" };
 const tools = Object.assign({}, TOOLS_DEFAULT, JSON.parse(localStorage.getItem("wowah.tools") || "{}"));
-const saveTools = () => localStorage.setItem("wowah.tools", JSON.stringify({ deal: tools.deal, mat: tools.mat, value: tools.value, minVendor: tools.minVendor, minDeal: tools.minDeal, minCraft: tools.minCraft, prof: tools.prof }));
+const saveTools = () => localStorage.setItem("wowah.tools", JSON.stringify(Object.fromEntries(Object.keys(TOOLS_DEFAULT).map((k) => [k, tools[k]]))));
 function setExpr(k, src) {
   try { tools[k + "Ast"] = compileExpr(src); tools[k] = src; tools[k + "Err"] = ""; saveTools(); }
   catch (e) { tools[k + "Err"] = e.message; }
 }
-for (const k of ["deal", "mat", "value"]) { setExpr(k, tools[k]); if (tools[k + "Err"]) setExpr(k, TOOLS_DEFAULT[k]); }
+for (const k of ["deal", "mat", "value", "vah", "deMat"]) { setExpr(k, tools[k]); if (tools[k + "Err"]) setExpr(k, TOOLS_DEFAULT[k]); }
 
 /* ---------- Ansichten ---------- */
 const nameOf = (key) => st.names[key]?.n || "";
@@ -586,19 +655,116 @@ const catOf = (key) => { const i = st.names[key]; return i ? [i.c, i.s].filter(B
 const gold = (v) => Math.round((parseFloat(String(v).replace(",", ".")) || 0) * 10000);
 const profitHtml = (v) => v == null ? money(null) : `<span class="${v >= 0 ? "pos" : "neg"}">${v < 0 ? "−" : ""}${money(Math.abs(v))}</span>`;
 
+/* ---------- Kategorien, Filter, Berufe ---------- */
+// Item-Eigenschaften aus den Spieldateien: [klasse, unterklasse, platz, itemLevel, qualität, mindeststufe, berufsskill, entzauberbar]
+const meta = (key) => key.startsWith("p") ? null : ext.items[key] || null;
+const QUAL = ["POOR", "COMMON", "UNCOMMON", "RARE", "EPIC", "LEGENDARY"];
+const CLASS_ORDER = [2, 4, 1, 0, 7, 6, 11, 9, 5, 3, 15, 12, 13, -1];
+const CLASS_NAMES = {
+  de: { 0: "Verbrauchbares", 1: "Behälter", 2: "Waffen", 3: "Edelsteine", 4: "Rüstung", 5: "Reagenzien", 6: "Projektile", 7: "Handwerkswaren", 9: "Rezepte", 11: "Köcher", 12: "Quest", 13: "Schlüssel", 15: "Verschiedenes", "-1": "Sonstiges" },
+  en: { 0: "Consumables", 1: "Containers", 2: "Weapons", 3: "Gems", 4: "Armor", 5: "Reagents", 6: "Projectiles", 7: "Trade Goods", 9: "Recipes", 11: "Quivers", 12: "Quest", 13: "Keys", 15: "Miscellaneous", "-1": "Other" },
+};
+const SLOTS = { 1: ["Kopf", "Head"], 2: ["Hals", "Neck"], 3: ["Schulter", "Shoulder"], 4: ["Hemd", "Shirt"], 5: ["Brust", "Chest"], 6: ["Taille", "Waist"], 7: ["Beine", "Legs"],
+  8: ["Füße", "Feet"], 9: ["Handgelenke", "Wrist"], 10: ["Hände", "Hands"], 11: ["Finger", "Finger"], 12: ["Schmuckstück", "Trinket"], 13: ["Einhändig", "One-hand"], 14: ["Schild", "Shield"],
+  15: ["Distanz", "Ranged"], 16: ["Rücken", "Back"], 17: ["Zweihändig", "Two-hand"], 19: ["Wappenrock", "Tabard"], 21: ["Waffenhand", "Main hand"], 22: ["Schildhand", "Off hand"],
+  23: ["In Schildhand geführt", "Held in off hand"], 25: ["Wurfwaffe", "Thrown"], 26: ["Distanz", "Ranged"], 28: ["Relikt", "Relic"] };
+const slotOf = (m) => m ? (m[2] === 20 ? 5 : m[2]) : 0; // Robe zählt als Brust
+const slotName = (id) => SLOTS[id]?.[LANG === "en" ? 1 : 0] || "";
+const RECIPE_SUB = { Leatherworking: 1, Tailoring: 2, Engineering: 3, Blacksmithing: 4, Cooking: 5, Alchemy: 6, "First Aid": 7, Enchanting: 8 };
+const clsOf = (key) => meta(key)?.[0] ?? -1;
+const className = (c) => CLASS_NAMES[LANG === "en" ? "en" : "de"][c] ?? `#${c}`;
+const subName = (c, sc) => st.subNames.get(`${c}.${sc}`) || `#${sc}`;
+const reqLevel = (key) => meta(key)?.[5] || null;
+const qualOf = (key) => { const m = meta(key); return m ? QUAL[m[4]] : st.names[key]?.q || ""; };
+st.subNames = new Map();
+st.cats = new Map();
+st.cat = JSON.parse(localStorage.getItem("wowah.cat") || "null") || { c: null, s: null };
+st.f = { q: "", lv: "", lvMax: "", used: false, vend: false, slot: "" };
+st.prof = localStorage.getItem("wowah.prof") || "Tailoring";
+st.ptab = "overview";
+st.counts = {};
+const skills = JSON.parse(localStorage.getItem("wowah.skill") || "{}");
+const mySkill = () => skills[st.prof] ?? 300;
+
+function buildCats() {
+  st.cats = new Map(); st.subNames = new Map();
+  for (const key of st.idx.keys()) {
+    const m = meta(key), c = m ? m[0] : -1, sc = m ? m[1] : -1;
+    const e = st.cats.get(c) || { n: 0, subs: new Map() }; e.n++; e.subs.set(sc, (e.subs.get(sc) || 0) + 1); st.cats.set(c, e);
+    const nm = st.names[key]; if (nm?.s && !st.subNames.has(`${c}.${sc}`)) st.subNames.set(`${c}.${sc}`, nm.s);
+  }
+}
+const inCat = (key) => {
+  if (st.cat.c == null) return true;
+  const m = meta(key), c = m ? m[0] : -1;
+  return c === st.cat.c && (st.cat.s == null || (m ? m[1] : -1) === st.cat.s);
+};
+function passFilters(key) {
+  const f = st.f;
+  if (f.q !== "" && QUAL.indexOf(qualOf(key)) !== +f.q) return false;
+  const lv = reqLevel(key) || 0;
+  if (f.lv !== "" && lv < +f.lv) return false;
+  if (f.lvMax !== "" && lv > +f.lvMax) return false;
+  if (f.used && !ext.usedBy.has(key)) return false;
+  if (f.vend && vendorBuy(key) == null) return false;
+  if (f.slot !== "" && slotOf(meta(key)) !== +f.slot) return false;
+  return true;
+}
+// Trend: Marktwert jetzt gegenüber dem Mittel der Abrufe, die älter als 24 Stunden sind
+function trend(key) {
+  const h = st.hist?.get(key), now = marketNow(st.idx.get(key));
+  if (!h || !now) return null;
+  const old = h.filter(([t]) => t < Date.now() - DAY);
+  if (!old.length) return null;
+  return (now / (old.reduce((s, x) => s + x[1], 0) / old.length) - 1) * 100;
+}
+const trendHtml = (v) => v == null ? '<span class="pending">–</span>' : `<span class="${v > 0.5 ? "pos" : v < -0.5 ? "neg" : "pending"}" style="color:${v > 0.5 ? "var(--ok)" : v < -0.5 ? "var(--err)" : ""}">${v > 0 ? "+" : v < 0 ? "−" : ""}${nf.format(Math.abs(Math.round(v)))} %</span>`;
+
+// Entzaubern: erwartete Ausbeute aus der Classic-Tabelle (data/disenchant.json)
+function deInfo(key) {
+  const m = meta(key); if (!m || !m[7] || !ext.de) return null;
+  const [c, , , il, q] = m;
+  const table = q === 2 ? ext.de.q2[c === 2 ? "weapon" : "armor"] : q === 3 ? ext.de.q3 : q === 4 ? ext.de.q4 : null;
+  const br = table?.find(([a, b]) => il >= a && il <= b); if (!br) return null;
+  let ev = 0;
+  const outs = br[2].map(([id, p, a, b]) => {
+    const val = evalExpr(tools.deMatAst, String(id)), avg = (a + b) / 2;
+    if (val == null) { if (p >= 0.05) ev = null; } else if (ev != null) ev += p * avg * val;
+    return { id: String(id), p, a, b, val };
+  });
+  return { ev, outs, il, skill: (ext.de.skill.find(([mx]) => il <= mx) || [0, 225])[1] };
+}
+
+// Berufe: Rezepte bis zum eigenen Skill
+const profRecipes = () => ext.recipes.filter((rc) => rc.prof === st.prof && rc.skill <= mySkill());
+function profMats() {
+  const m = new Map();
+  for (const rc of profRecipes()) for (const [id] of rc.reag) m.set(id, (m.get(id) || 0) + 1);
+  return m;
+}
+const bestSource = (key) => {
+  const ah = minBuyout(key), vb = vendorBuy(key);
+  if (vb != null && (ah == null || vb <= ah)) return { where: "Händler", p: vb };
+  return ah != null ? { where: "AH", p: ah } : null;
+};
+const usedByText = (key) => { const u = ext.usedBy.get(key); return u ? [...u.entries()].sort((a, b) => b[1] - a[1]).map(([p]) => profName(p)).join(", ") : ""; };
+const nameCol = { k: "name", label: "Item", cls: "name", html: (r) => itemName(r.key), val: (r) => nameOf(r.key) || "￿" };
+
 const VIEWS = {
   browse: {
-    label: "Alle Items", intro: "",
+    label: "Alle Items", intro: "", filters: true,
     sort: { k: "n", dir: -1 },
-    cols: [
-      { k: "name", label: "Item", cls: "name", html: (r) => itemName(r.key), val: (r) => nameOf(r.key) || "￿" },
-      { k: "cat", label: "Kategorie", cls: "cat", html: (r) => esc(catOf(r.key)) },
-      { k: "min", label: "Ab Preis / Stück", num: 1, html: (r) => money(minBuyout(r.key)), val: (r) => minBuyout(r.key) },
-      { k: "mkt", label: "Marktwert", num: 1, html: (r) => money(market14(r.key)), val: (r) => market14(r.key) },
-      { k: "qty", label: "Menge", num: 1, html: (r) => nf.format(r.e.qty), val: (r) => r.e.qty },
-      { k: "n", label: "Angebote", num: 1, html: (r) => nf.format(r.e.n), val: (r) => r.e.n },
-    ],
-    rows: () => [...st.idx.values()].map((e) => ({ key: e.key, e })),
+    get cols() {
+      return [nameCol,
+        ...(st.cat.s == null ? [{ k: "cat", label: "Kategorie", cls: "cat", html: (r) => esc(catOf(r.key)) }] : []),
+        { k: "lvl", label: "Stufe", num: 1, html: (r) => reqLevel(r.key) || "", val: (r) => reqLevel(r.key) },
+        { k: "min", label: "Ab Preis / Stück", num: 1, html: (r) => money(minBuyout(r.key)), val: (r) => minBuyout(r.key) },
+        { k: "mkt", label: "Marktwert", num: 1, html: (r) => money(market14(r.key)), val: (r) => market14(r.key) },
+        { k: "trend", label: "Trend", num: 1, html: (r) => trendHtml(trend(r.key)), val: (r) => trend(r.key) },
+        { k: "qty", label: "Menge", num: 1, html: (r) => nf.format(r.e.qty), val: (r) => r.e.qty },
+        { k: "n", label: "Angebote", num: 1, html: (r) => nf.format(r.e.n), val: (r) => r.e.n }];
+    },
+    rows: () => [...st.idx.values()].filter((e) => inCat(e.key)).map((e) => ({ key: e.key, e })),
   },
   vendor: {
     label: "Händler-Flips",
@@ -652,6 +818,55 @@ const VIEWS = {
       return out;
     },
   },
+  vendorAh: {
+    label: "Händler → AH",
+    intro: "Items, die ein Händler billiger verkauft, als sie im Auktionshaus nach 5 % Gebühr einbringen. Die Einstellkaution bekommst du beim Verkauf zurück; bleibt ein Item liegen, ist sie verloren. Manche Händlerware gibt es nur in begrenzter Stückzahl.",
+    sort: { k: "profit", dir: -1 },
+    controls: () => `${exprField("vah", L("Verkaufspreis"))}<label class="field small-field"><span>${L("Mindestgewinn")}</span><input data-tool="minVah" type="number" min="0" step="0.01" value="${tools.minVah}"><span>g</span></label>`,
+    cols: [nameCol,
+      { k: "vb", label: "Händler verkauft", num: 1, html: (r) => money(r.vb), val: (r) => r.vb },
+      { k: "sell", label: "Verkauf im AH", num: 1, html: (r) => money(r.sell), val: (r) => r.sell },
+      { k: "profit", label: "Gewinn / Stück", num: 1, html: (r) => profitHtml(r.profit), val: (r) => r.profit },
+      { k: "margin", label: "Marge", num: 1, html: (r) => `${nf.format(Math.round(r.margin))} %`, val: (r) => r.margin },
+      { k: "n", label: "Angebote", num: 1, html: (r) => nf.format(r.e.n), val: (r) => r.e.n }],
+    rows: () => {
+      if (!ext.vendor || !tools.vahAst) return [];
+      const out = [], minP = gold(tools.minVah);
+      for (const e of st.idx.values()) {
+        const vb = vendorBuy(e.key); if (!vb) continue;
+        const sell = evalExpr(tools.vahAst, e.key); if (sell == null) continue;
+        const profit = sell * (1 - AH_CUT) - vb;
+        if (profit > 0 && profit >= minP) out.push({ key: e.key, e, vb, sell, profit, margin: profit / vb * 100 });
+      }
+      return out;
+    },
+  },
+  de: {
+    label: "Entzaubern",
+    intro: "Ausrüstung, deren erwartete Ausbeute beim Entzaubern mehr bringt als der Kaufpreis. Ausbeute nach den Classic-Tabellen, Materialwert abzüglich 5 % Gebühr. Einzelne Entzauberungen streuen stark; der Skill ist ein Richtwert.",
+    sort: { k: "profit", dir: -1 },
+    controls: () => `${exprField("deMat", L("Materialwert"))}<label class="field small-field"><span>${L("Mindestgewinn")}</span><input data-tool="minDe" type="number" min="0" step="0.01" value="${tools.minDe}"><span>g</span></label>`,
+    cols: [nameCol,
+      { k: "il", label: "Item-Level", num: 1, html: (r) => r.d.il, val: (r) => r.d.il },
+      { k: "skill", label: "Skill ca.", num: 1, html: (r) => r.d.skill, val: (r) => r.d.skill },
+      { k: "min", label: "Ab Preis", num: 1, html: (r) => money(r.e.min), val: (r) => r.e.min },
+      { k: "ev", label: "Ausbeute", num: 1, html: (r) => money(r.net), val: (r) => r.net },
+      { k: "profit", label: "Gewinn", num: 1, html: (r) => profitHtml(r.profit), val: (r) => r.profit },
+      { k: "qtyU", label: "Stück darunter", num: 1, html: (r) => nf.format(r.qtyU), val: (r) => r.qtyU }],
+    rows: () => {
+      if (!tools.deMatAst) return [];
+      const out = [], minP = gold(tools.minDe);
+      for (const e of st.idx.values()) {
+        if (!isFinite(e.min)) continue;
+        const d = deInfo(e.key); if (!d || d.ev == null) continue;
+        const net = d.ev * (1 - AH_CUT), profit = net - e.min;
+        if (profit <= 0 || profit < minP) continue;
+        let qtyU = 0; for (const [u, q] of e.rows) if (u != null && u < net) qtyU += q;
+        out.push({ key: e.key, e, d, net, profit, qtyU });
+      }
+      return out;
+    },
+  },
   craft: {
     label: "Handwerk",
     get intro() { return L("Gewinn pro Herstellung: Verkaufswert abzüglich 5 % Auktionsgebühr minus Materialkosten. Rezepte und Händlerpreise aus den Spieldateien{0}.", ext.meta ? L(" (Forever-Build {0})", ext.meta.build) : ""); },
@@ -661,7 +876,7 @@ const VIEWS = {
       <label class="field small-field"><span>${L("Mindestgewinn")}</span><input data-tool="minCraft" type="number" step="0.01" value="${tools.minCraft}"><span>g</span></label>`,
     cols: [
       { k: "name", label: "Produkt", cls: "name", html: (r) => itemName(r.key) + (r.rc.yield !== 1 ? ` <span class="pending">×${r.rc.yield}</span>` : ""), val: (r) => nameOf(r.key) || "￿" },
-      { k: "prof", label: "Beruf", cls: "cat", html: (r) => `${esc(profName(r.rc.prof))} ${r.rc.skill || ""}`, val: (r) => r.rc.skill },
+      { k: "prof", label: "Beruf", cls: "cat", html: (r) => `${esc(profName(r.rc.prof))} ${r.rc.skill || "?"}`, val: (r) => r.rc.skill },
       { k: "cost", label: "Materialkosten", num: 1, html: (r) => money(r.cost), val: (r) => r.cost },
       { k: "value", label: "Verkaufswert", num: 1, html: (r) => money(r.value), val: (r) => r.value },
       { k: "profit", label: "Gewinn", num: 1, html: (r) => profitHtml(r.profit), val: (r) => r.profit },
@@ -681,19 +896,52 @@ const VIEWS = {
       return out;
     },
   },
+  profMats: {
+    label: "Materialien", prof: true, filters: true, sort: { k: "uses", dir: -1 },
+    cols: [nameCol,
+      { k: "uses", label: "In Rezepten", num: 1, html: (r) => nf.format(r.uses), val: (r) => r.uses },
+      { k: "min", label: "Ab Preis", num: 1, html: (r) => money(minBuyout(r.key)), val: (r) => minBuyout(r.key) },
+      { k: "vb", label: "Händler verkauft", num: 1, html: (r) => money(vendorBuy(r.key)), val: (r) => vendorBuy(r.key) },
+      { k: "best", label: "Günstigster Bezug", html: (r) => r.b ? `<span class="tag ${r.b.where === "AH" ? "" : "v"}">${L(r.b.where)}</span> ${money(r.b.p)}` : money(null), val: (r) => r.b?.p },
+      { k: "qty", label: "Menge", num: 1, html: (r) => nf.format(r.e?.qty || 0), val: (r) => r.e?.qty || 0 }],
+    rows: () => [...profMats()].map(([key, uses]) => ({ key, e: st.idx.get(key), uses, b: bestSource(key) })),
+  },
+  profPatterns: {
+    label: "Muster im AH", prof: true, filters: true, sort: { k: "req", dir: 1 },
+    cols: [{ ...nameCol, html: (r) => `<span class="${(meta(r.key)?.[6] || 0) > mySkill() ? "dim" : ""}">${itemName(r.key)}</span>` },
+      { k: "req", label: "Lernbar ab", num: 1, html: (r) => meta(r.key)?.[6] || "", val: (r) => meta(r.key)?.[6] || 0 },
+      { k: "min", label: "Ab Preis", num: 1, html: (r) => money(minBuyout(r.key)), val: (r) => minBuyout(r.key) },
+      { k: "mkt", label: "Marktwert", num: 1, html: (r) => money(market14(r.key)), val: (r) => market14(r.key) },
+      { k: "qty", label: "Menge", num: 1, html: (r) => nf.format(r.e.qty), val: (r) => r.e.qty }],
+    rows: () => { const sub = RECIPE_SUB[st.prof]; return sub == null ? [] : [...st.idx.values()].filter((e) => { const m = meta(e.key); return m && m[0] === 9 && m[1] === sub; }).map((e) => ({ key: e.key, e })); },
+  },
+  profCraft: {
+    label: "Herstellen", prof: true, sort: { k: "profit", dir: -1 },
+    get cols() { return VIEWS.craft.cols; },
+    rows: () => { const sk = mySkill(), p = tools.prof; tools.prof = st.prof; try { return VIEWS.craft.rows().filter((r) => r.rc.skill <= sk); } finally { tools.prof = p; } },
+  },
 };
+const TOOL_VIEWS = ["vendor", "vendorAh", "deals", "de", "craft"];
+function computeCounts() {
+  st.counts = {};
+  if (!st.idx.size) return;
+  for (const k of TOOL_VIEWS) { try { st.counts[k] = VIEWS[k].rows().length; } catch { st.counts[k] = 0; } }
+}
 const exprField = (k, label) => `<label class="field expr-field ${tools[k + "Err"] ? "bad" : ""}" title="${esc(L("Preisquellen: minbuyout, markt, markt14, haendler, vendorbuy, herstellung. Funktionen: min, max, avg, first. Beispiele: 80% markt14, min(vendorbuy, markt14), max(5g, 2 * haendler)"))}">
   <span>${label}</span><input data-expr="${k}" value="${esc(tools[k])}" spellcheck="false"></label>${tools[k + "Err"] ? `<span class="expr-err">${esc(tools[k + "Err"])}</span>` : ""}`;
 
 /* ---------- Darstellung ---------- */
 st.view = localStorage.getItem("wowah.view") || "browse";
 st.sorts = {};
-const curView = () => VIEWS[st.view] || VIEWS.browse;
-const curSort = () => st.sorts[st.view] || curView().sort;
+const curView = () => st.view === "prof" ? VIEWS[st.ptab === "overview" ? "profMats" : st.ptab] : VIEWS[st.view] || VIEWS.browse;
+if (st.view.startsWith("prof") || !VIEWS[st.view]) st.view = "browse";
+const viewKey = () => st.view === "prof" ? st.ptab : st.view;
+const curSort = () => st.sorts[viewKey()] || curView().sort;
 
 function currentList() {
   const v = curView(), q = st.query.trim().toLowerCase();
   let list = v.rows();
+  if (v.filters) list = list.filter((r) => passFilters(r.key));
   if ($("onlyFav").checked) list = list.filter((r) => st.fav.has(r.key));
   if (q) list = list.filter((r) => (st.searchKeys && st.searchKeys.has(r.key)) || r.key === q || nameOf(r.key).toLowerCase().includes(q));
   const { k, dir } = curSort(), col = v.cols.find((c) => c.k === k) || v.cols[0];
@@ -718,17 +966,81 @@ function renderOnboard() {
     ${st.noData ? `<p>${L("Sobald der erste stündliche Abruf gelaufen ist, erscheinen hier die Angebote.")}</p>` : ""}</div>`;
 }
 
+const PTABS = [["overview", "Übersicht"], ["profMats", "Materialien"], ["profPatterns", "Muster im AH"], ["profCraft", "Herstellen"]];
+function renderNav() {
+  const nb = (on, attrs, label, extra = "") => `<button class="nb ${on ? "on" : ""}" ${attrs}><span>${label}</span>${extra}</button>`;
+  const cnt = (n) => `<span class="cnt">${nf.format(n)}</span>`;
+  const browse = st.view === "browse";
+  let h = `<div><div class="nh">${L("Kategorien")}</div>${nb(browse && st.cat.c == null, 'data-nav="cat" data-c=""', L("Alle Items"), cnt(st.idx.size))}`;
+  for (const c of CLASS_ORDER) {
+    const e = st.cats.get(c); if (!e) continue;
+    const open = browse && st.cat.c === c;
+    h += nb(open && st.cat.s == null, `data-nav="cat" data-c="${c}"`, esc(className(c)), cnt(e.n));
+    if (open && e.subs.size > 1) h += `<div class="nsub">${[...e.subs.entries()].sort((a, b) => a[0] - b[0]).map(([sc, n]) =>
+      nb(st.cat.s === sc, `data-nav="cat" data-c="${c}" data-s="${sc}"`, esc(subName(c, sc)), cnt(n))).join("")}</div>`;
+  }
+  h += `</div><div><div class="nh">${L("Berufe")}</div>${Object.keys(PROF_DE).map((p) =>
+    nb(st.view.startsWith("prof") && st.prof === p, `data-nav="prof" data-p="${p}"`, esc(profName(p)), '<span class="cnt">›</span>')).join("")}</div>`;
+  h += `<div><div class="nh">${L("Gewinn finden")}</div>${TOOL_VIEWS.map((k) =>
+    nb(st.view === k, `data-nav="view" data-v="${k}"`, L(VIEWS[k].label), st.counts[k] != null ? `<span class="badge">${nf.format(st.counts[k])}</span>` : "")).join("")}</div>`;
+  $("navInner").innerHTML = h;
+}
+function renderVhead() {
+  const v = curView(); let h = "";
+  if (st.view === "browse") {
+    const t = st.cat.c == null ? L("Alle Items") : st.cat.s == null ? className(st.cat.c) : subName(st.cat.c, st.cat.s);
+    h = `<h2>${esc(t)}</h2>${st.cat.s != null ? `<span class="crumb">${esc(className(st.cat.c))} › ${esc(t)}</span>` : ""}`;
+  } else if (st.view.startsWith("prof")) {
+    const n = (k) => k === "profMats" ? profMats().size : k === "profPatterns" ? VIEWS.profPatterns.rows().length : k === "profCraft" ? VIEWS.profCraft.rows().length : "";
+    h = `<h2>${esc(profName(st.prof))}</h2><span class="crumb">${L("Berufe")}</span>
+      <label class="skill">${L("Mein Skill")} <b>${mySkill()}</b><input type="range" min="1" max="300" value="${mySkill()}" data-skill aria-label="${L("Mein Skill")}"></label>
+      <div class="ptabs" role="tablist">${PTABS.map(([k, l]) => `<button role="tab" class="ptab ${st.ptab === k ? "on" : ""}" aria-selected="${st.ptab === k}" data-ptab="${k}">${L(l)}${k === "overview" ? "" : `<span>${n(k)}</span>`}</button>`).join("")}</div>`;
+  } else h = `<h2>${L(v.label)}</h2>`;
+  $("vhead").innerHTML = h;
+  $("vhead").hidden = !st.idx.size;
+}
+function renderFilters() {
+  const v = curView(), f = st.f;
+  if (!v.filters || !st.idx.size || (st.view.startsWith("prof") && st.ptab === "overview")) { $("filters").hidden = true; return; }
+  const qs = [["", L("alle")], ...[0, 1, 2, 3, 4].map((i) => [String(i), L(["Schlecht", "Verbreitet", "Selten", "Rar", "Episch"][i])])];
+  const slotOk = st.view === "browse" && (st.cat.c === 2 || st.cat.c === 4);
+  const slots = slotOk ? [...new Set([...st.idx.keys()].filter(inCat).map((k) => slotOf(meta(k))).filter((s) => SLOTS[s]))].sort((a, b) => a - b) : [];
+  $("filters").innerHTML = `<span class="crumb" style="font-size:12px;color:var(--haze)">${L("Filter")}</span>
+    <label class="field"><span>${L("Qualität")}</span><select data-f="q">${qs.map(([k, l]) => `<option value="${k}" ${f.q === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+    <label class="field"><span>${L("Stufe")}</span><input data-f="lv" type="number" min="0" max="60" value="${esc(f.lv)}" placeholder="1" aria-label="${L("Stufe von")}"><span>–</span><input data-f="lvMax" type="number" min="0" max="60" value="${esc(f.lvMax)}" placeholder="60" aria-label="${L("Stufe bis")}"></label>
+    ${slotOk && slots.length ? `<label class="field"><span>${L("Platz")}</span><select data-f="slot"><option value="">${L("alle")}</option>${slots.map((s) => `<option value="${s}" ${f.slot === String(s) ? "selected" : ""}>${esc(slotName(s))}</option>`).join("")}</select></label>` : ""}
+    <button class="fchip" data-fchip="used" aria-pressed="${f.used}">${L("Für Rezepte gebraucht")}</button>
+    <button class="fchip" data-fchip="vend" aria-pressed="${f.vend}">${L("Händler verkauft es")}</button>`;
+  $("filters").hidden = false;
+}
+function renderCards() {
+  const show = st.view.startsWith("prof") && st.ptab === "overview" && st.idx.size;
+  $("cards").hidden = !show; if (!show) { $("cards").innerHTML = ""; return; }
+  const row = (key, aux, right) => `<div class="crow" data-k="${esc(key)}"><span class="nm">${itemName(key)}</span>${aux}<span>${right}</span></div>`;
+  const mats = [...profMats()].sort((a, b) => b[1] - a[1]), pats = VIEWS.profPatterns.rows().sort((a, b) => (meta(a.key)?.[6] || 0) - (meta(b.key)?.[6] || 0));
+  const crafts = VIEWS.profCraft.rows().sort((a, b) => b.profit - a.profit);
+  resolve([...mats.slice(0, 8).map(([k]) => k), ...pats.slice(0, 8).map((r) => r.key), ...crafts.slice(0, 8).map((r) => r.key)]);
+  const more = (n, tab) => n > 8 ? `<button class="ghost more" data-ptab="${tab}">${L("Alle {0} anzeigen", nf.format(n))}</button>` : "";
+  const empty = `<p>${L("Gerade nichts gefunden.")}</p>`;
+  $("cards").innerHTML = `
+    <section class="card"><h3>${L("Materialien")}</h3><p>${L("Reagenzien der Rezepte bis Skill {0}, mit dem günstigeren Bezugsweg.", mySkill())}</p>
+      ${mats.slice(0, 8).map(([k, n]) => { const b = bestSource(k); return row(k, b ? `<span class="tag ${b.where === "AH" ? "" : "v"}">${L(b.where)}</span>` : "", money(b?.p)); }).join("") || empty}${more(mats.length, "profMats")}</section>
+    <section class="card"><h3>${L("Muster im AH")}</h3><p>${L("Blass: mit deinem Skill noch nicht lernbar.")}</p>
+      ${pats.slice(0, 8).map((r) => `<div class="${(meta(r.key)?.[6] || 0) > mySkill() ? "dim" : ""}">${row(r.key, `<span class="aux">${L("ab {0}", meta(r.key)?.[6] || "?")}</span>`, money(minBuyout(r.key)))}</div>`).join("") || `<p>${L(RECIPE_SUB[st.prof] == null ? "Dieser Beruf hat keine Muster." : "Gerade nichts gefunden.")}</p>`}${more(pats.length, "profPatterns")}</section>
+    <section class="card"><h3>${L("Lohnt sich jetzt")}</h3><p>${L("Gewinn pro Herstellung nach 5 % Gebühr, Rezepte bis Skill {0}.", mySkill())}</p>
+      ${crafts.slice(0, 8).map((r) => row(r.key, `<span class="aux">${r.rc.skill || "?"}</span>`, profitHtml(r.profit))).join("") || empty}${more(crafts.length, "profCraft")}</section>`;
+}
 function renderTabs() {
-  $("tabs").innerHTML = Object.entries(VIEWS).map(([k, v]) =>
-    `<button role="tab" class="tab ${k === st.view ? "on" : ""}" aria-selected="${k === st.view}" data-view="${k}">${L(v.label)}</button>`).join("");
+  renderNav(); renderVhead(); renderFilters();
   const v = curView();
   const note = st.view !== "browse" && ext.err ? `<div class="expr-err">${esc(L(ext.err))}</div>` : "";
   $("viewbar").innerHTML = v.intro || v.controls ? `${v.intro ? `<p class="intro">${esc(L(v.intro))}</p>` : ""}${v.controls ? `<div class="ctrls">${v.controls()}</div>` : ""}${note}` : "";
-  $("viewbar").hidden = !$("viewbar").innerHTML;
+  $("viewbar").hidden = !$("viewbar").innerHTML || !st.idx.size || st.view === "prof";
+  renderCards();
 }
 
 function render(resolveNames = true) {
-  const has = st.idx.size > 0, v = curView();
+  const has = st.idx.size > 0 && !(st.view === "prof" && st.ptab === "overview"), v = curView();
   $("table").hidden = !has;
   renderOnboard();
   const { k: sk, dir } = curSort();
@@ -745,7 +1057,7 @@ function render(resolveNames = true) {
   $("rows").innerHTML = slice.length ? slice.map((r) => `<tr data-k="${esc(r.key)}" class="${st.selected === r.key ? "sel" : ""}">
       <td>${starHtml(r.key)}</td>${v.cols.map((c) => `<td class="${c.num ? "num" : ""} ${c.cls || ""}">${c.html(r)}</td>`).join("")}</tr>`).join("")
     : (has ? `<tr><td colspan="${v.cols.length + 1}" class="notice">${empty}</td></tr>` : "");
-  $("pager").hidden = list.length <= PAGE;
+  $("pager").hidden = !has || list.length <= PAGE;
   $("pageInfo").textContent = L("Seite {0} von {1}, {2} Einträge", st.page + 1, pages, nf.format(list.length));
   $("prev").disabled = st.page === 0; $("next").disabled = st.page >= pages - 1;
   if (st.selected) renderDetail(false);
@@ -818,9 +1130,14 @@ function renderDetail(fetchIfNeeded = true) {
   ];
   const recipeHtml = recs.map((rc) => {
     const c = recipeCost(rc);
-    return `<div class="recipe"><div class="recipe-head">${esc(profName(rc.prof))} ${rc.skill || ""}${rc.yield !== 1 ? L(", ergibt {0} Stück", rc.yield) : ""}<b>${money(c.total)}</b></div>
+    return `<div class="recipe"><div class="recipe-head">${esc(profName(rc.prof))} ${rc.skill || "?"}${rc.yield !== 1 ? L(", ergibt {0} Stück", rc.yield) : ""}<b>${money(c.total)}</b></div>
       <table class="ladder"><tbody>${c.parts.map(([id, n, p]) => `<tr><td class="name">${n}× ${itemName(id)}</td><td class="num">${money(p)}</td><td class="num">${money(p == null ? null : p * n)}</td></tr>`).join("")}</tbody></table></div>`;
   }).join("");
+  const dei = deInfo(key);
+  if (dei) resolve(dei.outs.map((o) => o.id));
+  const deHtml = dei ? `<h3 class="d-sec">${L("Entzaubern")}</h3><div class="recipe"><div class="recipe-head">${L("Item-Level {0}, Skill ca. {1}", dei.il, dei.skill)}<b>${money(dei.ev == null ? null : dei.ev * (1 - AH_CUT))}</b></div>
+      <table class="ladder"><tbody>${dei.outs.map((o) => `<tr><td>${nf.format(Math.round(o.p * 1000) / 10)} %</td><td class="name">${o.a === o.b ? o.a : o.a + "–" + o.b}× ${itemName(o.id)}</td><td class="num">${money(o.val)}</td></tr>`).join("")}</tbody></table>
+      <div class="more">${L("Erwartungswert nach 5 % Gebühr. Ausbeute nach den Classic-Tabellen.")}</div></div>` : "";
   box.innerHTML = `
     <div class="d-head"><h2 class="d-name">${itemName(key)}</h2>${starHtml(key)}</div>
     <div class="d-sub">${esc(sub)}</div>
@@ -837,6 +1154,8 @@ function renderDetail(fetchIfNeeded = true) {
     ${sparkline(key)}
     ${pp ? `<h3 class="d-sec">${L("Einstellpreis")}</h3><div class="post"><b>${money(pp.p)}</b><small>${esc(L(pp.why))}</small></div>` : ""}
     ${recipeHtml ? `<h3 class="d-sec">${L("Herstellung")}</h3>${recipeHtml}` : ""}
+    ${usedByText(key) ? `<h3 class="d-sec">${L("Gebraucht von")}</h3><div class="d-sub" style="margin:0">${esc(usedByText(key))}</div>` : ""}
+    ${deHtml}
     ${e ? `<h3 class="d-sec">${L("Was kostet eine bestimmte Menge?")}</h3>
     <div class="calc"><label class="field"><input id="calcN" type="number" min="1" value="${Math.min(e.qty, 20)}" aria-label="${L("Stückzahl")}"><span>${L("Stück")}</span></label><div id="calcOut" class="calc-out"></div></div>
     <h3 class="d-sec">${L("Preisstufen")}</h3>
@@ -865,19 +1184,35 @@ $("prev").onclick = () => { st.page--; render(); $("listWrap").scrollTop = 0; };
 $("next").onclick = () => { st.page++; render(); $("listWrap").scrollTop = 0; };
 document.addEventListener("change", (ev) => {
   const t = ev.target;
-  if (t.dataset.tool) { tools[t.dataset.tool] = t.value; saveTools(); st.page = 0; render(); }
-  else if (t.dataset.expr) { setExpr(t.dataset.expr, t.value); renderTabs(); st.page = 0; render(); }
+  if (t.dataset.tool) { tools[t.dataset.tool] = t.value; saveTools(); st.page = 0; computeCounts(); renderTabs(); render(); }
+  else if (t.dataset.expr) { setExpr(t.dataset.expr, t.value); computeCounts(); renderTabs(); st.page = 0; render(); }
+  else if (t.dataset.f) { st.f[t.dataset.f] = t.value; st.page = 0; render(); }
+  else if (t.dataset.skill != null) { skills[st.prof] = +t.value; localStorage.setItem("wowah.skill", JSON.stringify(skills)); st.page = 0; renderTabs(); render(); }
 });
+document.addEventListener("input", (ev) => { if (ev.target.dataset?.skill != null) { const b = ev.target.parentElement.querySelector("b"); if (b) b.textContent = ev.target.value; } });
 document.addEventListener("keydown", (ev) => { if (ev.key === "Enter" && ev.target.dataset?.expr) ev.target.dispatchEvent(new Event("change", { bubbles: true })); });
 document.addEventListener("click", (ev) => {
   const th = ev.target.closest("#thead th.sort");
   if (th) {
     const k = th.dataset.k, cur = curSort();
-    st.sorts[st.view] = cur.k === k ? { k, dir: -cur.dir } : { k, dir: ["name", "min", "pct", "cost"].includes(k) ? 1 : -1 };
+    st.sorts[viewKey()] = cur.k === k ? { k, dir: -cur.dir } : { k, dir: ["name", "min", "pct", "cost", "req", "vb"].includes(k) ? 1 : -1 };
     st.page = 0; render(); return;
   }
-  const tab = ev.target.closest("[data-view]");
-  if (tab) { st.view = tab.dataset.view; localStorage.setItem("wowah.view", st.view); st.page = 0; renderTabs(); render(); return; }
+  const nav = ev.target.closest("[data-nav]");
+  if (nav) {
+    const d = nav.dataset;
+    if (d.nav === "cat") { st.view = "browse"; st.cat = { c: d.c === "" ? null : +d.c, s: d.s == null ? null : +d.s }; if (st.cat.c !== 2 && st.cat.c !== 4) st.f.slot = ""; localStorage.setItem("wowah.cat", JSON.stringify(st.cat)); }
+    else if (d.nav === "prof") { st.view = "prof"; st.prof = d.p; st.ptab = "overview"; localStorage.setItem("wowah.prof", st.prof); }
+    else st.view = d.v;
+    localStorage.setItem("wowah.view", st.view === "prof" ? "browse" : st.view);
+    st.page = 0; renderTabs(); render(); $("listWrap").scrollTop = 0;
+    if (matchMedia("(max-width: 1000px)").matches) $("navBox").open = false;
+    return;
+  }
+  const pt = ev.target.closest("[data-ptab]");
+  if (pt) { st.ptab = pt.dataset.ptab; st.page = 0; renderTabs(); render(); return; }
+  const fc = ev.target.closest("[data-fchip]");
+  if (fc) { st.f[fc.dataset.fchip] = !st.f[fc.dataset.fchip]; st.page = 0; renderFilters(); render(); return; }
   const fav = ev.target.closest("[data-fav]");
   if (fav) {
     const k = fav.dataset.fav;
@@ -885,7 +1220,7 @@ document.addEventListener("click", (ev) => {
     localStorage.setItem("wowah.fav", JSON.stringify([...st.fav]));
     render(false); if (st.selected === k) renderDetail(false); return;
   }
-  const tr = ev.target.closest("#rows tr[data-k]");
+  const tr = ev.target.closest("#rows tr[data-k], #cards .crow[data-k]");
   if (tr) { st.selected = tr.dataset.k; render(false); renderDetail(); }
 });
 
@@ -905,6 +1240,7 @@ async function refreshIfNewer() {
 }
 async function init() {
   applyStatic(); renderTabs(); renderOnboard(); renderDetail();
+  if (matchMedia("(max-width: 1000px)").matches) $("navBox").open = false;
   $("cfgInfo").textContent = "WoW Forever";
   try {
     await Promise.all([loadExtData(), loadIndex()]);
