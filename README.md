@@ -46,5 +46,5 @@ Beispiele: `min(vendorbuy, markt14)`, `max(5g, 2 * haendler)`.
 ## Datenquellen
 
 - Auktionen, Itemnamen: Blizzard Game Data API (`dynamic-forever-*`, `static-forever-*`, ersatzweise `static-classic1x-*`)
-- Händlerpreise, Rezepte, englische Itemnamen (`data/vendor.json`, `data/recipes.json`, `data/names-en.json`): aus den Spieldateien (DB2) des WoW-Forever-Builds über [wago.tools](https://wago.tools), erzeugt mit `node tools/gamedata.mjs`. Bei einem neuen Build erneut ausführen und committen.
+- Händlerpreise, Rezepte, englische Itemnamen (`data/vendor.json`, `data/recipes.json`, `data/names-en.json`): aus den Spieldateien (DB2) des WoW-Forever-Builds über [wago.tools](https://wago.tools), erzeugt von `tools/gamedata.mjs`. Die Action `.github/workflows/gamedata.yml` prüft täglich um 05:23 UTC auf einen neuen Build und committet die neuen Daten auf `main`.
 - Lückenfüller (`data/base-vendor.json`): [wow-classic-items](https://github.com/Nakroma/wow-classic-items) 2.0.1, MIT-Lizenz, Stand 2022, für Items, die im Forever-Build fehlen. Auch die Liste, welche Items Händler verkaufen, stammt von dort, weil die Spieldateien das nicht enthalten.

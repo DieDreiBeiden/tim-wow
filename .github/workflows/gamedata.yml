@@ -1,0 +1,33 @@
+name: Spieldaten
+
+on:
+  schedule:
+    - cron: "23 5 * * *"   # täglich: prüft, ob es einen neuen WoW-Forever-Build gibt
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: gamedata
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Händlerpreise und Rezepte aus dem aktuellen Build erzeugen
+        run: node tools/gamedata.mjs
+      - name: Änderungen committen
+        run: |
+          git add data
+          if git diff --cached --quiet; then echo "Keine Änderungen."; exit 0; fi
+          git config user.name "tim-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Spieldaten: WoW-Forever-Build $(node -p 'require("./data/gamedata.json").build')"
+          git push
