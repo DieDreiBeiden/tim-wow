@@ -1,0 +1,724 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tim – Time is Money</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%23f0bf4c'/%3E%3Ccircle cx='16' cy='16' r='9.5' fill='none' stroke='%23121a36' stroke-width='2'/%3E%3Cpath d='M16 10v6l4 3' stroke='%23121a36' stroke-width='2.4' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Figtree:wght@400..700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --night: #121a36; --deep: #1a2347; --deeper: #161e3e; --seam: #2c3768; --seam-soft: #232d57;
+    --text: #eceffa; --haze: #9aa3c9; --gold: #f0bf4c; --gold-ink: #2a1f05;
+    --silver: #cfd5e6; --copper: #e0946a; --err: #ff8a8a; --ok: #74d9a2;
+    --display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+    --ui: "Figtree", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --r-s: 6px; --r-m: 10px; --r-l: 16px;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    background: var(--night);
+    background-image: radial-gradient(1200px 500px at 85% -10%, rgba(240,191,76,.07), transparent 60%);
+    color: var(--text); font: 15px/1.5 var(--ui); display: flex; flex-direction: column;
+    font-feature-settings: "tnum" 1;
+  }
+  a { color: var(--gold); text-underline-offset: 3px; }
+  :focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+  button, input, select { font: inherit; color: var(--text); }
+
+  /* Kopfzeile */
+  .top { display: flex; align-items: center; gap: 20px; padding: 14px 24px; }
+  .brand { display: flex; align-items: baseline; gap: 12px; text-decoration: none; color: var(--text); }
+  .word { font: 800 34px/1 var(--display); letter-spacing: -1.5px; }
+  .word .i { position: relative; }
+  .word .i::after {
+    content: ""; position: absolute; left: 50%; top: -3px; width: 11px; height: 11px; margin-left: -5px;
+    border-radius: 50%; background: var(--gold); box-shadow: inset 0 0 0 2px #c9952b;
+  }
+  .tagline { font: 500 15px var(--display); color: var(--haze); }
+  .spacer { flex: 1; }
+  .pill { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; background: var(--deep); border: 1px solid var(--seam-soft); font-size: 13px; color: var(--haze); }
+  .pill b { color: var(--text); font-weight: 600; }
+  .ghost { background: transparent; border: 1px solid var(--seam); border-radius: var(--r-s); padding: 7px 14px; cursor: pointer; }
+  .ghost:hover { border-color: var(--haze); }
+
+  /* Befehlsleiste */
+  .bar { margin: 0 24px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px; background: var(--deep); border: 1px solid var(--seam-soft); border-radius: var(--r-l); }
+  .field { display: flex; align-items: center; gap: 8px; background: var(--deeper); border: 1px solid var(--seam-soft); border-radius: var(--r-m); padding: 0 12px; height: 40px; }
+  .field:focus-within { border-color: var(--gold); }
+  .field span { font-size: 13px; color: var(--haze); }
+  .field input, .field select { background: transparent; border: none; outline: none; height: 100%; min-width: 0; }
+  .field select option { background: var(--deep); }
+  #realm { width: 200px; }
+  .search { flex: 1; min-width: 220px; }
+  .search input { width: 100%; }
+  .check { display: inline-flex; align-items: center; gap: 7px; font-size: 14px; color: var(--haze); cursor: pointer; padding: 0 6px; }
+  .check input { accent-color: var(--gold); width: 16px; height: 16px; margin: 0; }
+  .go { height: 40px; padding: 0 20px; border-radius: var(--r-m); border: none; background: var(--gold); color: var(--gold-ink); font-weight: 700; cursor: pointer; }
+  .go:hover { filter: brightness(1.06); }
+  .go:disabled { opacity: .55; cursor: progress; }
+
+  /* Statuszeile */
+  #status { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 24px; min-height: 52px; font-size: 13px; color: var(--haze); }
+  #status.err { color: var(--err); }
+  .chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; background: var(--seam-soft); color: var(--text); }
+  .age { display: inline-flex; align-items: center; gap: 8px; }
+  .age svg { transform: rotate(-90deg); }
+
+  /* Hauptbereich */
+  main { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 440px; gap: 16px; padding: 0 24px 24px; min-height: 0; }
+  .list { background: var(--deep); border: 1px solid var(--seam-soft); border-radius: var(--r-l); overflow: auto; min-height: 0; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 10px 14px; white-space: nowrap; }
+  thead th { position: sticky; top: 0; z-index: 1; background: var(--deep); font-size: 13px; font-weight: 600; color: var(--haze); border-bottom: 1px solid var(--seam); user-select: none; }
+  th.sort { cursor: pointer; }
+  th.sort:hover, th.active { color: var(--text); }
+  th.active::after { content: attr(data-dir); color: var(--gold); margin-left: 4px; }
+  .num { text-align: right; }
+  #rows tr { cursor: pointer; border-bottom: 1px solid var(--seam-soft); }
+  #rows tr:hover { background: var(--seam-soft); }
+  #rows tr.sel { background: #2a3566; box-shadow: inset 3px 0 0 var(--gold); }
+  td.name { max-width: 360px; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+  td.cat { color: var(--haze); font-size: 13px; max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
+  .src { font-size: 12px; color: var(--haze); }
+  .star { background: none; border: none; cursor: pointer; padding: 2px; color: #4a5486; font-size: 16px; line-height: 1; }
+  .star:hover { color: var(--haze); }
+  .star.on { color: var(--gold); }
+  .pager { display: flex; justify-content: space-between; align-items: center; padding: 12px 14px; font-size: 13px; color: var(--haze); border-top: 1px solid var(--seam-soft); }
+  .money { white-space: nowrap; }
+  .money .g { color: var(--gold); } .money .s { color: var(--silver); } .money .c { color: var(--copper); }
+  .money i { font-style: normal; opacity: .75; margin-left: 1px; }
+
+  .q-POOR { color: #a3a3a3; } .q-COMMON { color: #ffffff; } .q-UNCOMMON { color: #35e01a; } .q-RARE { color: #4aa3ff; }
+  .q-EPIC { color: #c785ff; } .q-LEGENDARY { color: #ff9a33; } .q-ARTIFACT { color: #e6cc80; } .q-HEIRLOOM, .q-WOW_TOKEN { color: #33d6ff; }
+  .pending { color: var(--haze); font-weight: 400; }
+
+  /* Erste Schritte */
+  .onboard { padding: 48px 40px; max-width: 640px; }
+  .onboard h2 { font: 700 40px/1.05 var(--display); letter-spacing: -1px; margin: 0 0 12px; }
+  .onboard p { color: var(--haze); margin: 0 0 28px; max-width: 52ch; }
+  .steps { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; counter-reset: s; }
+  .steps li { counter-increment: s; display: grid; grid-template-columns: 36px 1fr; gap: 14px; align-items: start; }
+  .steps li::before { content: counter(s); width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; border: 1.5px solid var(--seam); color: var(--haze); font-weight: 700; }
+  .steps li.done::before { content: "✓"; background: var(--gold); border-color: var(--gold); color: var(--gold-ink); }
+  .steps b { display: block; margin-top: 6px; }
+  .steps span { color: var(--haze); font-size: 14px; }
+  .notice { padding: 48px 40px; color: var(--haze); }
+
+  /* Detail */
+  aside { background: var(--deep); border: 1px solid var(--seam-soft); border-radius: var(--r-l); overflow: auto; min-height: 0; padding: 24px; }
+  .d-empty { color: var(--haze); padding-top: 8px; }
+  .d-head { display: flex; justify-content: space-between; gap: 12px; align-items: start; }
+  .d-name { font: 700 24px/1.15 var(--display); letter-spacing: -.4px; margin: 0; }
+  .d-sub { color: var(--haze); font-size: 13px; margin-top: 6px; }
+  .d-sub a { margin-right: 12px; }
+  .hero-price { margin: 24px 0 4px; font: 800 46px/1 var(--display); letter-spacing: -1px; }
+  .hero-price .money i { font-size: 26px; }
+  .hero-label { color: var(--haze); font-size: 13px; }
+  .facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 20px 0; }
+  .facts div { background: var(--deeper); border-radius: var(--r-m); padding: 10px 12px; }
+  .facts b { display: block; font-size: 18px; }
+  .facts span { font-size: 12px; color: var(--haze); }
+  .d-sec { font: 600 15px var(--display); margin: 24px 0 10px; }
+  .calc { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  .calc .field { width: 130px; }
+  .calc .field input { width: 100%; }
+  .calc-out { font-size: 14px; }
+  .calc-out small { display: block; color: var(--haze); }
+  .ladder th, .ladder td { padding: 7px 8px; font-size: 13px; }
+  .ladder thead th { background: var(--deep); }
+  .ladder tbody tr { border-bottom: 1px solid var(--seam-soft); }
+  .ladder .info { color: var(--haze); white-space: normal; font-size: 12px; }
+  .more { color: var(--haze); font-size: 13px; margin-top: 8px; }
+
+  /* Dialog */
+  dialog { background: var(--deep); color: var(--text); border: 1px solid var(--seam); border-radius: var(--r-l); padding: 28px; width: 500px; max-width: 94vw; }
+  dialog::backdrop { background: rgba(8,12,28,.7); backdrop-filter: blur(3px); }
+  dialog h2 { font: 700 24px var(--display); margin: 0 0 6px; }
+  dialog .lead { color: var(--haze); font-size: 14px; margin: 0 0 20px; }
+  .form { display: grid; gap: 12px; }
+  .form .field { height: 44px; }
+  .form .field span { width: 110px; flex: none; }
+  .form .field input, .form .field select { flex: 1; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .two .field span { width: auto; }
+  .note { font-size: 13px; color: var(--haze); margin: 16px 0 0; }
+  .actions { display: flex; gap: 10px; margin-top: 24px; }
+
+  @media (max-width: 1000px) {
+    main { grid-template-columns: 1fr; }
+    aside { max-height: none; }
+    .tagline { display: none; }
+  }
+  @media (max-width: 640px) {
+    .top, #status { padding-left: 14px; padding-right: 14px; }
+    .bar, main { margin-left: 0; margin-right: 0; }
+    .bar { margin: 0 14px; } main { padding: 0 14px 14px; }
+    #realm { width: 140px; }
+    td.cat, th.cat, td.srcc, th.srcc { display: none; }
+    .onboard { padding: 32px 20px; } .onboard h2 { font-size: 30px; }
+    .two { grid-template-columns: 1fr; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .age circle.fill { transition: stroke-dashoffset .6s ease; }
+  }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="word">T<span class="i">ı</span>m</span><span class="tagline">Time is money</span></div>
+  <div class="spacer"></div>
+  <span id="tokenPrice"></span>
+  <span id="cfgInfo" class="pill"></span>
+  <button id="btnSettings" class="ghost">Einstellungen</button>
+</header>
+
+<div class="bar">
+  <label class="field"><span>Realm</span><input id="realm" list="realmList" placeholder="Name eingeben" autocomplete="off"></label>
+  <datalist id="realmList"></datalist>
+  <label class="field" id="ahWrap" hidden><span>Auktionshaus</span><select id="ahSel"></select></label>
+  <label class="check" id="commWrap" title="Regionweite Handelswaren wie Erze, Kräuter und Verbrauchsgüter"><input type="checkbox" id="withComm" checked> Handelswaren</label>
+  <button id="btnLoad" class="go">Auktionen laden</button>
+  <label class="field search"><span>Suche</span><input id="q" type="search" placeholder="Itemname oder ID"></label>
+  <label class="check"><input type="checkbox" id="onlyFav"> Nur Favoriten</label>
+</div>
+
+<div id="status"></div>
+
+<main>
+  <section class="list" id="listWrap">
+    <div id="onboard"></div>
+    <table id="table" hidden>
+      <thead><tr>
+        <th style="width:36px" aria-label="Favorit"></th>
+        <th class="sort" data-k="name">Item</th>
+        <th class="cat">Kategorie</th>
+        <th class="sort num" data-k="min">Ab Preis / Stück</th>
+        <th class="sort num" data-k="qty">Menge</th>
+        <th class="sort num" data-k="n">Angebote</th>
+        <th class="srcc">Quelle</th>
+      </tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <div class="pager" id="pager" hidden>
+      <button id="prev" class="ghost">Zurück</button><span id="pageInfo"></span><button id="next" class="ghost">Weiter</button>
+    </div>
+  </section>
+  <aside id="detail"></aside>
+</main>
+
+<dialog id="dlg">
+  <h2>Einstellungen</h2>
+  <p class="lead">Tim liest die Auktionsdaten direkt über die offizielle Blizzard-API. Dafür brauchst du einen kostenlosen API-Zugang.</p>
+  <div class="form">
+    <label class="field"><span>Client ID</span><input id="cId" autocomplete="off"></label>
+    <label class="field"><span>Client Secret</span><input id="cSecret" type="password" autocomplete="off"></label>
+    <div class="two">
+      <label class="field"><span>Region</span>
+        <select id="cRegion"><option value="eu">Europa</option><option value="us">Amerika</option><option value="kr">Korea</option><option value="tw">Taiwan</option></select></label>
+      <label class="field"><span>Sprache</span>
+        <select id="cLocale"><option>de_DE</option><option>en_GB</option><option>en_US</option><option>fr_FR</option><option>es_ES</option><option>it_IT</option><option>ru_RU</option><option>pt_BR</option><option>ko_KR</option><option>zh_TW</option></select></label>
+    </div>
+    <label class="field"><span>Spielversion</span>
+      <select id="cVersion"><option value="retail">Retail</option><option value="classic">Classic (Progression)</option><option value="classic1x">Classic Era / Anniversary</option></select></label>
+    <label class="check"><input type="checkbox" id="cRemember" checked> Secret in diesem Browser speichern</label>
+  </div>
+  <p class="note">Zugang anlegen: <a href="https://develop.battle.net/access/clients" target="_blank" rel="noopener">develop.battle.net</a>, dort „Create Client“. Als Redirect-URL reicht http://localhost. Deine Daten gehen nur an oauth.battle.net und api.blizzard.com.</p>
+  <div class="actions">
+    <button id="btnClearCache" class="ghost" title="Gespeicherte Itemnamen löschen">Namens-Cache leeren</button>
+    <span class="spacer"></span>
+    <button id="btnCancel" class="ghost">Abbrechen</button>
+    <button id="btnSave" class="go">Speichern</button>
+  </div>
+</dialog>
+
+<script>
+"use strict";
+/* ---------- Konfiguration & Zustand ---------- */
+const LS = { cfg: "wowah.cfg", token: "wowah.token", fav: "wowah.fav", realm: "wowah.realm" };
+const PAGE = 50;
+const $ = (id) => document.getElementById(id);
+
+const st = {
+  cfg: Object.assign({ id: "", secret: "", region: "eu", version: "retail", locale: "de_DE", remember: true },
+                     JSON.parse(localStorage.getItem(LS.cfg) || "{}")),
+  token: JSON.parse(localStorage.getItem(LS.token) || "null"),
+  realms: new Map(),      // Anzeigename -> connected realm id
+  idx: new Map(),         // key -> Eintrag
+  meta: [],               // geladene Quellen
+  names: {},              // key -> {n, q, c, s, l}
+  fav: new Set(JSON.parse(localStorage.getItem(LS.fav) || "[]")),
+  sort: { k: "n", dir: -1 },
+  page: 0,
+  query: "",
+  searchKeys: null,
+  selected: null,
+  pending: new Set(),
+  loading: false,
+};
+
+const ns = () => {
+  const r = st.cfg.region, v = st.cfg.version;
+  return v === "retail" ? { dyn: `dynamic-${r}`, stat: `static-${r}` } : { dyn: `dynamic-${v}-${r}`, stat: `static-${v}-${r}` };
+};
+const namesKey = () => `wowah.names.${st.cfg.region}.${st.cfg.version}.${st.cfg.locale}`;
+const loadNames = () => { try { st.names = JSON.parse(localStorage.getItem(namesKey()) || "{}"); } catch { st.names = {}; } };
+let saveNamesT = null;
+const saveNames = () => {
+  clearTimeout(saveNamesT);
+  saveNamesT = setTimeout(() => {
+    try { localStorage.setItem(namesKey(), JSON.stringify(st.names)); } catch { /* Speicher voll */ }
+  }, 1000);
+};
+const loc = (o) => o == null ? "" : typeof o === "string" ? o : (o[st.cfg.locale] ?? o.en_US ?? o.en_GB ?? Object.values(o)[0] ?? "");
+
+/* ---------- Hilfsfunktionen ---------- */
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const nf = new Intl.NumberFormat("de-DE");
+function setStatus(html, err = false) { const s = $("status"); s.innerHTML = html; s.classList.toggle("err", err); }
+const setStatusText = (t, err = false) => setStatus(esc(t), err);
+function money(cu) {
+  if (cu == null || !isFinite(cu)) return '<span class="pending">–</span>';
+  cu = Math.round(cu);
+  const g = Math.floor(cu / 10000), s = Math.floor(cu / 100) % 100, c = cu % 100;
+  const parts = [];
+  if (g) parts.push(`<span class="g">${nf.format(g)}<i>g</i></span>`);
+  if (g || s) parts.push(`<span class="s">${g ? String(s).padStart(2, "0") : s}<i>s</i></span>`);
+  parts.push(`<span class="c">${g || s ? String(c).padStart(2, "0") : c}<i>c</i></span>`);
+  return `<span class="money">${parts.join(" ")}</span>`;
+}
+const TIME_LEFT = { SHORT: "unter 30 Min.", MEDIUM: "30 Min. bis 2 Std.", LONG: "2 bis 12 Std.", VERY_LONG: "12 bis 48 Std." };
+const PET_Q = ["POOR", "COMMON", "UNCOMMON", "RARE", "EPIC", "LEGENDARY"];
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/* ---------- API ---------- */
+async function getToken() {
+  if (st.token && st.token.exp > Date.now() + 60000) return st.token.v;
+  if (!st.cfg.id || !st.cfg.secret) throw new Error("Client ID oder Secret fehlt. Trag beides in den Einstellungen ein.");
+  const res = await fetch("https://oauth.battle.net/token", {
+    method: "POST",
+    headers: { Authorization: "Basic " + btoa(st.cfg.id + ":" + st.cfg.secret), "Content-Type": "application/x-www-form-urlencoded" },
+    body: "grant_type=client_credentials",
+  });
+  if (!res.ok) throw new Error(`Anmeldung bei Blizzard abgelehnt (${res.status}). Prüf Client ID und Secret.`);
+  const j = await res.json();
+  st.token = { v: j.access_token, exp: Date.now() + j.expires_in * 1000 };
+  localStorage.setItem(LS.token, JSON.stringify(st.token));
+  return st.token.v;
+}
+
+async function api(path, params = {}, onProgress = null) {
+  const url = new URL(`https://${st.cfg.region}.api.blizzard.com${path}`);
+  for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const tok = await getToken();
+    const res = await fetch(url, { headers: { Authorization: "Bearer " + tok } });
+    if (res.status === 401) { st.token = null; continue; }
+    if (res.status === 429) { await sleep(1000 * (attempt + 1)); continue; }
+    if (!res.ok) { const e = new Error(`Blizzard-API antwortet mit ${res.status} (${url.pathname})`); e.status = res.status; throw e; }
+    const lastMod = res.headers.get("Last-Modified");
+    if (!onProgress || !res.body) return { data: await res.json(), lastMod };
+    const reader = res.body.getReader(); const chunks = []; let got = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(value); got += value.length; onProgress(got);
+    }
+    const buf = new Uint8Array(got); let off = 0;
+    for (const c of chunks) { buf.set(c, off); off += c.length; }
+    return { data: JSON.parse(new TextDecoder().decode(buf)), lastMod };
+  }
+  throw new Error("Blizzard-API: zu viele Anfragen oder Anmeldung fehlgeschlagen. In einer Minute erneut versuchen.");
+}
+
+/* ---------- Realms ---------- */
+async function loadRealms() {
+  st.realms.clear(); $("realmList").innerHTML = "";
+  setStatusText("Lade Realmliste …");
+  const out = [];
+  for (let page = 1; page <= 5; page++) {
+    const { data } = await api("/data/wow/search/connected-realm", { namespace: ns().dyn, _pageSize: 1000, _page: page });
+    for (const r of data.results || []) {
+      const names = (r.data.realms || []).map((x) => loc(x.name)).filter(Boolean).sort((a, b) => a.localeCompare(b));
+      for (const n of names) {
+        const others = names.filter((x) => x !== n);
+        out.push({ label: n, id: r.data.id, hint: others.length ? "verbunden mit " + others.join(", ") : "" });
+      }
+    }
+    if (!data.pageCount || page >= data.pageCount) break;
+  }
+  out.sort((a, b) => a.label.localeCompare(b.label));
+  const frag = document.createDocumentFragment();
+  for (const r of out) {
+    st.realms.set(r.label, r.id);
+    const o = document.createElement("option"); o.value = r.label; o.label = r.hint; frag.appendChild(o);
+  }
+  $("realmList").appendChild(frag);
+  setStatusText(`${out.length} Realms verfügbar.`);
+  const last = localStorage.getItem(LS.realm + "." + ns().dyn);
+  if (last && st.realms.has(last)) { $("realm").value = last; if (st.cfg.version !== "retail") loadAuctionHouses(); }
+  renderOnboard();
+}
+
+async function loadAuctionHouses() {
+  const id = st.realms.get($("realm").value.trim());
+  const sel = $("ahSel"); sel.innerHTML = "";
+  if (!id) return;
+  try {
+    const { data } = await api(`/data/wow/connected-realm/${id}/auctions/index`, { namespace: ns().dyn, locale: st.cfg.locale });
+    for (const h of data.auctions || []) {
+      const o = document.createElement("option"); o.value = h.id; o.textContent = loc(h.name) || `AH ${h.id}`; sel.appendChild(o);
+    }
+  } catch (e) { setStatusText("Auktionshäuser konnten nicht geladen werden: " + e.message, true); }
+}
+
+/* ---------- Auktionsdaten ---------- */
+function ingest(auctions, src) {
+  for (const a of auctions) {
+    const it = a.item || {};
+    const pet = it.pet_species_id;
+    const key = pet ? "p" + pet : String(it.id);
+    let e = st.idx.get(key);
+    if (!e) { e = { key, kind: pet ? "pet" : "item", id: pet || it.id, src, rows: [], min: Infinity, qty: 0, n: 0 }; st.idx.set(key, e); }
+    const q = a.quantity || 1;
+    const unit = a.unit_price != null ? a.unit_price : (a.buyout ? a.buyout / q : null);
+    const variant = pet ? `Stufe ${it.pet_level ?? "?"}, ${({ POOR: "schlecht", COMMON: "gewöhnlich", UNCOMMON: "selten", RARE: "rar" })[PET_Q[it.pet_quality_id]] ?? ""}`
+                        : (it.bonus_lists ? "Boni " + it.bonus_lists.join(":") : "");
+    e.rows.push([unit, q, a.bid || 0, variant, a.time_left || ""]);
+    e.n++; e.qty += q;
+    if (unit != null && unit < e.min) e.min = unit;
+    if (pet && it.pet_quality_id != null) {
+      const qn = PET_Q[it.pet_quality_id];
+      if (!e.petQ || PET_Q.indexOf(qn) > PET_Q.indexOf(e.petQ)) e.petQ = qn;
+    }
+  }
+}
+
+async function loadAuctions() {
+  const realmName = $("realm").value.trim();
+  const id = st.realms.get(realmName);
+  if (!st.cfg.id || !st.cfg.secret) { openSettings(); return; }
+  if (!id) { setStatusText("Wähl einen Realm aus der Vorschlagsliste.", true); $("realm").focus(); return; }
+  localStorage.setItem(LS.realm + "." + ns().dyn, realmName);
+  $("btnLoad").disabled = true; st.loading = true;
+  st.idx.clear(); st.meta = []; st.selected = null; st.page = 0;
+  const prog = (label) => (b) => setStatusText(`Lade ${label} … ${(b / 1048576).toFixed(1)} MB`);
+  try {
+    if (st.cfg.version === "retail") {
+      const r = await api(`/data/wow/connected-realm/${id}/auctions`, { namespace: ns().dyn }, prog("Realm-Auktionen"));
+      ingest(r.data.auctions || [], "Realm");
+      st.meta.push({ label: "Realm", n: (r.data.auctions || []).length, t: r.lastMod });
+      if ($("withComm").checked) {
+        const c = await api("/data/wow/auctions/commodities", { namespace: ns().dyn }, prog("Handelswaren (regionweit)"));
+        ingest(c.data.auctions || [], "Handelsware");
+        st.meta.push({ label: "Handelswaren", n: (c.data.auctions || []).length, t: c.lastMod });
+      }
+    } else {
+      if (!$("ahSel").value) await loadAuctionHouses();
+      const ah = $("ahSel").value;
+      if (!ah) throw new Error("Für diesen Realm wurde kein Auktionshaus gefunden.");
+      const label = $("ahSel").selectedOptions[0]?.textContent || "AH";
+      const r = await api(`/data/wow/connected-realm/${id}/auctions/${ah}`, { namespace: ns().dyn }, prog("Auktionen"));
+      ingest(r.data.auctions || [], label);
+      st.meta.push({ label, n: (r.data.auctions || []).length, t: r.lastMod });
+    }
+    showMeta();
+    if (st.query) await runSearch(); else render();
+    renderDetail();
+  } catch (e) {
+    setStatusText(e.message, true);
+  } finally { $("btnLoad").disabled = false; st.loading = false; renderOnboard(); }
+}
+
+function ageRing(min) {
+  const r = 7, c = 2 * Math.PI * r, frac = Math.min(min / 60, 1);
+  return `<svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
+    <circle cx="9" cy="9" r="${r}" fill="none" stroke="#2c3768" stroke-width="2.5"/>
+    <circle class="fill" cx="9" cy="9" r="${r}" fill="none" stroke="${frac >= 1 ? "#e0946a" : "#f0bf4c"}" stroke-width="2.5"
+      stroke-dasharray="${c}" stroke-dashoffset="${c * (1 - frac)}" stroke-linecap="round"/></svg>`;
+}
+
+function showMeta() {
+  const chips = [`<span class="chip">${esc($("realm").value)}</span>`, `<span class="chip">${nf.format(st.idx.size)} Items</span>`];
+  for (const m of st.meta) {
+    const t = m.t ? new Date(m.t) : null;
+    const age = t ? Math.max(0, Math.round((Date.now() - t) / 60000)) : null;
+    chips.push(`<span class="chip">${esc(m.label)}: ${nf.format(m.n)} Auktionen</span>`);
+    if (t) chips.push(`<span class="age" title="Blizzard aktualisiert die Daten etwa stündlich">${ageRing(age)}Stand ${t.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })}, vor ${age} Min.</span>`);
+  }
+  setStatus(chips.join(""));
+}
+
+/* ---------- Namen auflösen ---------- */
+async function fetchInfo(key) {
+  const e = st.idx.get(key);
+  const isPet = key.startsWith("p");
+  const id = isPet ? key.slice(1) : key;
+  try {
+    const { data } = await api(isPet ? `/data/wow/pet/${id}` : `/data/wow/item/${id}`, { namespace: ns().stat, locale: st.cfg.locale });
+    st.names[key] = isPet
+      ? { n: loc(data.name), q: e?.petQ || "COMMON", c: "Haustier", s: loc(data.battle_pet_type?.name) }
+      : { n: loc(data.name), q: data.quality?.type, c: loc(data.item_class?.name), s: loc(data.item_subclass?.name), l: data.level };
+  } catch (err) {
+    if (err.status === 404) st.names[key] = { n: `#${id} (unbekannt)`, q: "POOR", c: "", s: "" };
+    else throw err;
+  }
+}
+
+async function resolve(keys) {
+  const todo = keys.filter((k) => !st.names[k] && !st.pending.has(k));
+  if (!todo.length) return;
+  todo.forEach((k) => st.pending.add(k));
+  let i = 0;
+  const worker = async () => {
+    while (i < todo.length) {
+      const k = todo[i++];
+      try { await fetchInfo(k); } catch (e) { console.warn(k, e); }
+      st.pending.delete(k);
+    }
+  };
+  await Promise.all(Array.from({ length: 8 }, worker));
+  saveNames(); render(false);
+}
+
+/* ---------- Suche ---------- */
+async function runSearch() {
+  const q = st.query.trim();
+  st.searchKeys = null; st.page = 0;
+  if (!q) { render(); return; }
+  if (/^\d+$/.test(q)) { st.searchKeys = new Set([q]); render(); return; }
+  render();
+  if (!st.idx.size) return;
+  try {
+    const found = new Set();
+    for (let page = 1; page <= 3; page++) {
+      const { data } = await api("/data/wow/search/item", { namespace: ns().stat, [`name.${st.cfg.locale}`]: q, orderby: "id", _pageSize: 1000, _page: page });
+      for (const r of data.results || []) {
+        const d = r.data, key = String(d.id);
+        if (!st.names[key]) st.names[key] = { n: loc(d.name), q: d.quality?.type, c: loc(d.item_class?.name), s: loc(d.item_subclass?.name), l: d.level };
+        if (st.idx.has(key)) found.add(key);
+      }
+      if (!data.pageCount || page >= data.pageCount) break;
+    }
+    if (st.query.trim() !== q) return;
+    st.searchKeys = found; saveNames(); render();
+  } catch (e) { setStatusText("Suche fehlgeschlagen: " + e.message, true); }
+}
+
+/* ---------- Darstellung ---------- */
+function currentList() {
+  const q = st.query.trim().toLowerCase();
+  let list = [...st.idx.values()];
+  if ($("onlyFav").checked) list = list.filter((e) => st.fav.has(e.key));
+  if (q) list = list.filter((e) => (st.searchKeys && st.searchKeys.has(e.key)) || e.key === q || (st.names[e.key]?.n || "").toLowerCase().includes(q));
+  const { k, dir } = st.sort;
+  const val = (e) => k === "name" ? (st.names[e.key]?.n ?? "￿") : k === "min" ? (isFinite(e.min) ? e.min : Infinity) : e[k];
+  list.sort((a, b) => {
+    const x = val(a), y = val(b);
+    if (k === "name") return dir * x.localeCompare(y);
+    if (x === Infinity) return 1; if (y === Infinity) return -1;
+    return dir * (x - y);
+  });
+  return list;
+}
+
+function nameHtml(e) {
+  const info = st.names[e.key];
+  if (!info) return `<span class="pending">${e.kind === "pet" ? "Haustier" : "Item"} ${e.id} …</span>`;
+  return `<span class="q-${esc(info.q || "COMMON")}">${esc(info.n)}</span>`;
+}
+const starHtml = (key) => `<button class="star ${st.fav.has(key) ? "on" : ""}" data-fav="${esc(key)}" aria-pressed="${st.fav.has(key)}" title="${st.fav.has(key) ? "Aus Favoriten entfernen" : "Zu Favoriten"}">★</button>`;
+
+function renderOnboard() {
+  const box = $("onboard");
+  if (st.idx.size) { box.innerHTML = ""; return; }
+  if (st.loading) { box.innerHTML = '<div class="notice">Auktionen werden geladen. Die Handelswaren sind eine große Datei, das kann einige Sekunden dauern.</div>'; return; }
+  const s1 = !!(st.cfg.id && st.cfg.secret), s2 = st.realms.has($("realm").value.trim());
+  box.innerHTML = `<div class="onboard">
+    <h2>Das Auktionshaus, ohne einzuloggen.</h2>
+    <p>Tim zeigt dir Preise und Angebote deines Realms direkt aus der Blizzard-API. Daten werden etwa stündlich aktualisiert.</p>
+    <ol class="steps">
+      <li class="${s1 ? "done" : ""}"><div><b>API-Zugang eintragen</b><span>${s1 ? "Erledigt." : 'Client ID und Secret unter <button class="ghost" data-act="settings" style="padding:2px 8px">Einstellungen</button>'}</span></div></li>
+      <li class="${s2 ? "done" : ""}"><div><b>Realm wählen</b><span>Oben im Feld „Realm“ den Namen eintippen und aus der Liste wählen.</span></div></li>
+      <li><div><b>Auktionen laden</b><span>Danach suchen, sortieren und Favoriten markieren.</span></div></li>
+    </ol></div>`;
+}
+
+function render(resolveNames = true) {
+  const has = st.idx.size > 0;
+  $("table").hidden = !has;
+  renderOnboard();
+  const list = has ? currentList() : [];
+  const pages = Math.max(1, Math.ceil(list.length / PAGE));
+  if (st.page >= pages) st.page = pages - 1;
+  const slice = list.slice(st.page * PAGE, st.page * PAGE + PAGE);
+  $("rows").innerHTML = slice.length ? slice.map((e) => {
+    const info = st.names[e.key];
+    return `<tr data-k="${esc(e.key)}" class="${st.selected === e.key ? "sel" : ""}">
+      <td>${starHtml(e.key)}</td>
+      <td class="name">${nameHtml(e)}</td>
+      <td class="cat">${esc(info ? [info.c, info.s].filter(Boolean).join(", ") : "")}</td>
+      <td class="num">${money(isFinite(e.min) ? e.min : null)}</td>
+      <td class="num">${nf.format(e.qty)}</td>
+      <td class="num">${nf.format(e.n)}</td>
+      <td class="srcc src">${esc(e.src)}</td></tr>`;
+  }).join("") : (has ? `<tr><td colspan="7" class="notice">${st.query ? `Kein Item mit „${esc(st.query.trim())}“ im Auktionshaus. Anderen Begriff oder die Item-ID versuchen.` : $("onlyFav").checked ? "Noch keine Favoriten im Angebot. Markier Items mit dem Stern." : "Keine Einträge."}</td></tr>` : "");
+  $("pager").hidden = list.length <= PAGE;
+  $("pageInfo").textContent = `Seite ${st.page + 1} von ${pages}, ${nf.format(list.length)} Items`;
+  $("prev").disabled = st.page === 0; $("next").disabled = st.page >= pages - 1;
+  document.querySelectorAll("th.sort").forEach((th) => {
+    const on = th.dataset.k === st.sort.k;
+    th.classList.toggle("active", on);
+    th.dataset.dir = on ? (st.sort.dir > 0 ? "↑" : "↓") : "";
+    th.setAttribute("aria-sort", on ? (st.sort.dir > 0 ? "ascending" : "descending") : "none");
+  });
+  if (resolveNames) resolve(slice.map((e) => e.key));
+  if (st.selected) renderDetail(false);
+}
+
+function ladder(e) {
+  const m = new Map();
+  for (const [unit, q, bid, variant, tl] of e.rows) {
+    const k = `${unit}|${variant}`;
+    const g = m.get(k) || { unit, variant, q: 0, n: 0, bid: 0, tl: new Set() };
+    g.q += q; g.n++; if (bid) g.bid = g.bid ? Math.min(g.bid, bid) : bid; if (tl) g.tl.add(tl);
+    m.set(k, g);
+  }
+  return [...m.values()].sort((a, b) => (a.unit ?? Infinity) - (b.unit ?? Infinity));
+}
+
+function wowheadUrl(e) {
+  const pre = { retail: "", classic: "mop-classic/", classic1x: "classic/" }[st.cfg.version] || "";
+  return e.kind === "pet" ? `https://www.wowhead.com/de/battle-pet/${e.id}` : `https://www.wowhead.com/${pre}de/item=${e.id}`;
+}
+
+function renderDetail(fetchIfNeeded = true) {
+  const e = st.idx.get(st.selected);
+  const box = $("detail");
+  if (!e) {
+    box.innerHTML = `<div class="d-empty">${st.idx.size ? "Wähl ein Item in der Liste, um Preisstufen und Kaufrechner zu sehen." : "Hier erscheinen Details zum gewählten Item."}</div>`;
+    return;
+  }
+  const info = st.names[e.key];
+  if (!info && fetchIfNeeded) resolve([e.key]);
+  const lad = ladder(e);
+  let cum = 0, cumCost = 0;
+  const rows = lad.slice(0, 300).map((g) => {
+    cum += g.q; if (g.unit != null) cumCost += g.unit * g.q;
+    const extra = [g.variant, g.bid ? `Gebot ab ${money(g.bid)}` : "", g.tl.size ? "Restzeit " + [...g.tl].map((t) => TIME_LEFT[t] || t).join(", ") : ""].filter(Boolean).join("<br>");
+    return `<tr><td class="num">${money(g.unit)}</td><td class="num">${nf.format(g.q)}</td><td class="num">${nf.format(cum)}</td>
+      <td class="num">${money(g.unit != null ? cumCost : null)}</td></tr>${extra ? `<tr><td colspan="4" class="info">${extra}</td></tr>` : ""}`;
+  }).join("");
+  const sub = info ? [info.c, info.s, info.l ? "Stufe " + info.l : ""].filter(Boolean).join(", ") : "";
+  box.innerHTML = `
+    <div class="d-head"><h2 class="d-name">${nameHtml(e)}</h2>${starHtml(e.key)}</div>
+    <div class="d-sub">${esc(sub)}</div>
+    <div class="d-sub"><a href="${wowheadUrl(e)}" target="_blank" rel="noopener">Auf Wowhead ansehen</a>ID ${e.id}, ${esc(e.src)}</div>
+    <div class="hero-price">${money(isFinite(e.min) ? e.min : null)}</div>
+    <div class="hero-label">günstigster Preis pro Stück</div>
+    <div class="facts">
+      <div><b>${nf.format(e.qty)}</b><span>Stück im Angebot</span></div>
+      <div><b>${nf.format(e.n)}</b><span>Auktionen</span></div>
+      <div><b>${nf.format(lad.length)}</b><span>Preisstufen</span></div>
+    </div>
+    <h3 class="d-sec">Was kostet eine bestimmte Menge?</h3>
+    <div class="calc"><label class="field"><input id="calcN" type="number" min="1" value="${Math.min(e.qty, 20)}" aria-label="Stückzahl"><span>Stück</span></label><div id="calcOut" class="calc-out"></div></div>
+    <h3 class="d-sec">Preisstufen</h3>
+    <table class="ladder"><thead><tr><th class="num">Preis / Stück</th><th class="num">Menge</th><th class="num">Summe Menge</th><th class="num">Summe Kosten</th></tr></thead>
+    <tbody>${rows}</tbody></table>
+    ${lad.length > 300 ? `<div class="more">Und ${nf.format(lad.length - 300)} weitere Preisstufen.</div>` : ""}`;
+  const calc = () => {
+    let need = Math.max(0, parseInt($("calcN").value, 10) || 0), cost = 0, maxU = null, got = 0;
+    for (const g of lad) {
+      if (g.unit == null || need <= 0) continue;
+      const take = Math.min(need, g.q); cost += take * g.unit; need -= take; got += take; maxU = g.unit;
+    }
+    $("calcOut").innerHTML = got ? `${money(cost)}<small>Ø ${money(cost / got)} pro Stück, teuerstes ${money(maxU)}${need > 0 ? `. Nur ${nf.format(got)} verfügbar.` : ""}</small>` : "";
+  };
+  $("calcN").addEventListener("input", calc); calc();
+}
+
+/* ---------- WoW-Marke ---------- */
+async function loadTokenPrice() {
+  $("tokenPrice").innerHTML = "";
+  if (st.cfg.version !== "retail" || !st.cfg.id) return;
+  try {
+    const { data } = await api("/data/wow/token/index", { namespace: ns().dyn });
+    $("tokenPrice").innerHTML = `<span class="pill">WoW-Marke <b>${money(data.price)}</b></span>`;
+  } catch { /* optional */ }
+}
+
+/* ---------- Einstellungen ---------- */
+function applyCfgUi() {
+  const retail = st.cfg.version === "retail";
+  $("ahWrap").hidden = retail; $("commWrap").hidden = !retail;
+  const vn = { retail: "Retail", classic: "Classic", classic1x: "Classic Era" }[st.cfg.version];
+  $("cfgInfo").textContent = `${st.cfg.region.toUpperCase()}, ${vn}`;
+}
+function openSettings() {
+  $("cId").value = st.cfg.id; $("cSecret").value = st.cfg.secret; $("cRegion").value = st.cfg.region;
+  $("cVersion").value = st.cfg.version; $("cLocale").value = st.cfg.locale; $("cRemember").checked = st.cfg.remember;
+  $("dlg").showModal();
+}
+async function saveSettings() {
+  const sig = () => JSON.stringify([st.cfg.id, st.cfg.secret, st.cfg.region, st.cfg.version, st.cfg.locale]);
+  const old = sig();
+  Object.assign(st.cfg, { id: $("cId").value.trim(), secret: $("cSecret").value.trim(), region: $("cRegion").value,
+    version: $("cVersion").value, locale: $("cLocale").value, remember: $("cRemember").checked });
+  const persist = { ...st.cfg }; if (!persist.remember) persist.secret = "";
+  localStorage.setItem(LS.cfg, JSON.stringify(persist));
+  $("dlg").close();
+  if (old !== sig()) {
+    st.token = null; localStorage.removeItem(LS.token);
+    st.idx.clear(); st.meta = []; st.selected = null; $("realm").value = ""; $("ahSel").innerHTML = "";
+    loadNames(); applyCfgUi(); render(); renderDetail();
+    await init();
+  } else renderOnboard();
+}
+
+/* ---------- Events ---------- */
+$("btnSettings").onclick = openSettings;
+$("btnCancel").onclick = () => $("dlg").close();
+$("btnSave").onclick = saveSettings;
+$("btnClearCache").onclick = () => { localStorage.removeItem(namesKey()); st.names = {}; render(); setStatusText("Namens-Cache geleert."); };
+$("btnLoad").onclick = loadAuctions;
+$("realm").addEventListener("change", () => { if (st.cfg.version !== "retail") loadAuctionHouses(); renderOnboard(); });
+$("realm").addEventListener("keydown", (ev) => { if (ev.key === "Enter") loadAuctions(); });
+let qT = null;
+$("q").addEventListener("input", () => { clearTimeout(qT); qT = setTimeout(() => { st.query = $("q").value; runSearch(); }, 450); });
+$("onlyFav").onchange = () => { st.page = 0; render(); };
+$("prev").onclick = () => { st.page--; render(); $("listWrap").scrollTop = 0; };
+$("next").onclick = () => { st.page++; render(); $("listWrap").scrollTop = 0; };
+document.querySelectorAll("th.sort").forEach((th) => th.addEventListener("click", () => {
+  const k = th.dataset.k;
+  st.sort = st.sort.k === k ? { k, dir: -st.sort.dir } : { k, dir: k === "name" || k === "min" ? 1 : -1 };
+  st.page = 0; render();
+}));
+document.addEventListener("click", (ev) => {
+  if (ev.target.closest('[data-act="settings"]')) { openSettings(); return; }
+  const fav = ev.target.closest("[data-fav]");
+  if (fav) {
+    const k = fav.dataset.fav;
+    st.fav.has(k) ? st.fav.delete(k) : st.fav.add(k);
+    localStorage.setItem(LS.fav, JSON.stringify([...st.fav]));
+    render(false); if (st.selected === k) renderDetail(false); return;
+  }
+  const tr = ev.target.closest("#rows tr[data-k]");
+  if (tr) { st.selected = tr.dataset.k; render(false); renderDetail(); }
+});
+
+/* ---------- Start ---------- */
+async function init() {
+  applyCfgUi(); renderOnboard(); renderDetail();
+  if (!st.cfg.id || !st.cfg.secret) { setStatusText("Noch kein API-Zugang eingetragen."); return; }
+  try { await loadRealms(); loadTokenPrice(); }
+  catch (e) { setStatusText(e.message, true); }
+}
+loadNames(); render(); init();
+</script>
+</body>
+</html>
