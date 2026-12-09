@@ -350,7 +350,7 @@ Object.assign(EN, {
   "Stufe": "Level", "Trend": "Trend", "Händler → AH": "Vendor → AH",
   "Items, die ein Händler billiger verkauft, als sie im Auktionshaus nach 5 % Gebühr einbringen. Die Einstellkaution bekommst du beim Verkauf zurück; bleibt ein Item liegen, ist sie verloren. Manche Händlerware gibt es nur in begrenzter Stückzahl.": "Items a vendor sells for less than they fetch on the auction house after the 5% cut. You get the deposit back when the item sells; if it does not sell, the deposit is lost. Some vendor goods are limited in supply.",
   "Verkaufspreis": "Sale price", "Verkauf im AH": "AH sale", "Gewinn / Stück": "Profit / unit", "Marge": "Margin", "Entzaubern": "Disenchanting",
-  "Ausrüstung, deren erwartete Ausbeute beim Entzaubern mehr bringt als der Kaufpreis. Ausbeute nach den Classic-Tabellen, Materialwert abzüglich 5 % Gebühr. Einzelne Entzauberungen streuen stark; der Skill ist ein Richtwert.": "Gear whose expected disenchant yield is worth more than its price. Yield from the Classic tables, material value minus the 5% cut. Single disenchants vary a lot; the skill is a guide value.",
+  "Ausrüstung, deren erwartete Ausbeute beim Entzaubern mehr bringt als der Kaufpreis. Ausbeute nach den Classic-Tabellen, Materialwert abzüglich 5 % Gebühr. Einzelne Entzauberungen streuen stark. In WoW Forever braucht Entzaubern keinen Mindestskill.": "Gear whose expected disenchant yield is worth more than its price. Yield from the Classic tables, material value minus the 5% cut. Single disenchants vary a lot. In WoW Forever, disenchanting needs no minimum skill.",
   "Materialwert": "Material value", "Item-Level": "Item level", "Skill ca.": "Skill approx.", "Ausbeute": "Yield",
   "In Rezepten": "In recipes", "Günstigster Bezug": "Cheapest source", "Lernbar ab": "Learnable at", "Muster im AH": "Patterns on AH", "Herstellen": "Craft", "Übersicht": "Overview",
   "Mein Skill": "My skill", "Filter": "Filter", "Qualität": "Quality", "alle": "all", "Schlecht": "Poor", "Verbreitet": "Common", "Selten": "Uncommon", "Rar": "Rare", "Episch": "Epic",
@@ -359,7 +359,7 @@ Object.assign(EN, {
   "Reagenzien der Rezepte bis Skill {0}, mit dem günstigeren Bezugsweg.": "Reagents of recipes up to skill {0}, with the cheaper source.",
   "Blass: mit deinem Skill noch nicht lernbar.": "Faded: not learnable at your skill yet.", "ab {0}": "from {0}", "Dieser Beruf hat keine Muster.": "This profession has no patterns.",
   "Lohnt sich jetzt": "Worth it now", "Gewinn pro Herstellung nach 5 % Gebühr, Rezepte bis Skill {0}.": "Profit per craft after the 5% cut, recipes up to skill {0}.",
-  "Gebraucht von": "Used by", "Item-Level {0}, Skill ca. {1}": "Item level {0}, skill approx. {1}", "Erwartungswert nach 5 % Gebühr. Ausbeute nach den Classic-Tabellen.": "Expected value after the 5% cut. Yield from the Classic tables.",
+  "Gebraucht von": "Used by", "Item-Level {0}": "Item level {0}", "Erwartungswert nach 5 % Gebühr. Ausbeute nach den Classic-Tabellen.": "Expected value after the 5% cut. Yield from the Classic tables.",
 });
 const L = (s, ...a) => String(LANG === "en" ? EN[s] ?? s : s).replace(/\{(\d)\}/g, (_, i) => a[i] ?? "");
 const LOCALE = () => LANG === "en" ? "en-GB" : "de-DE";
@@ -850,12 +850,11 @@ const VIEWS = {
   },
   de: {
     label: "Entzaubern",
-    intro: "Ausrüstung, deren erwartete Ausbeute beim Entzaubern mehr bringt als der Kaufpreis. Ausbeute nach den Classic-Tabellen, Materialwert abzüglich 5 % Gebühr. Einzelne Entzauberungen streuen stark; der Skill ist ein Richtwert.",
+    intro: "Ausrüstung, deren erwartete Ausbeute beim Entzaubern mehr bringt als der Kaufpreis. Ausbeute nach den Classic-Tabellen, Materialwert abzüglich 5 % Gebühr. Einzelne Entzauberungen streuen stark. In WoW Forever braucht Entzaubern keinen Mindestskill.",
     sort: { k: "profit", dir: -1 },
     controls: () => `${exprField("deMat", L("Materialwert"))}<label class="field small-field"><span>${L("Mindestgewinn")}</span><input data-tool="minDe" type="number" min="0" step="0.01" value="${tools.minDe}"><span>g</span></label>`,
     cols: [nameCol,
       { k: "il", label: "Item-Level", num: 1, html: (r) => r.d.il, val: (r) => r.d.il },
-      { k: "skill", label: "Skill ca.", num: 1, html: (r) => r.d.skill, val: (r) => r.d.skill },
       { k: "min", label: "Ab Preis", num: 1, html: (r) => money(r.e.min), val: (r) => r.e.min },
       { k: "ev", label: "Ausbeute", num: 1, html: (r) => money(r.net), val: (r) => r.net },
       { k: "profit", label: "Gewinn", num: 1, html: (r) => profitHtml(r.profit), val: (r) => r.profit },
@@ -1150,7 +1149,7 @@ function renderDetail(fetchIfNeeded = true) {
   }).join("");
   const dei = deInfo(key);
   if (dei) resolve(dei.outs.map((o) => o.id));
-  const deHtml = dei ? `<h3 class="d-sec">${L("Entzaubern")}</h3><div class="recipe"><div class="recipe-head">${L("Item-Level {0}, Skill ca. {1}", dei.il, dei.skill)}<b>${money(dei.ev == null ? null : dei.ev * (1 - AH_CUT))}</b></div>
+  const deHtml = dei ? `<h3 class="d-sec">${L("Entzaubern")}</h3><div class="recipe"><div class="recipe-head">${L("Item-Level {0}", dei.il)}<b>${money(dei.ev == null ? null : dei.ev * (1 - AH_CUT))}</b></div>
       <table class="ladder"><tbody>${dei.outs.map((o) => `<tr><td>${nf.format(Math.round(o.p * 1000) / 10)} %</td><td class="name">${o.a === o.b ? o.a : o.a + "–" + o.b}× ${itemName(o.id)}</td><td class="num">${money(o.val)}</td></tr>`).join("")}</tbody></table>
       <div class="more">${L("Erwartungswert nach 5 % Gebühr. Ausbeute nach den Classic-Tabellen.")}</div></div>` : "";
   box.innerHTML = `
