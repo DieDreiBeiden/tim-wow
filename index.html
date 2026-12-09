@@ -736,11 +736,12 @@ const trendHtml = (v) => v == null ? '<span class="pending">–</span>' : `<span
 function deInfo(key) {
   const m = meta(key); if (!m || !m[7] || !ext.de) return null;
   const [c, , , il, q] = m;
-  const table = q === 2 ? ext.de.q2[c === 2 ? "weapon" : "armor"] : q === 3 ? ext.de.q3 : q === 4 ? ext.de.q4 : null;
+  const pick = (t) => Array.isArray(t) ? t : t?.[c === 2 ? "weapon" : "armor"];
+  const table = pick(q === 2 ? ext.de.q2 : q === 3 ? ext.de.q3 : q === 4 ? ext.de.q4 : null);
   const br = table?.find(([a, b]) => il >= a && il <= b); if (!br) return null;
   let ev = 0;
-  const outs = br[2].map(([id, p, a, b]) => {
-    const val = evalExpr(tools.deMatAst, String(id)), avg = (a + b) / 2;
+  const outs = br[2].map(([id, p, a, b, mean]) => {
+    const val = evalExpr(tools.deMatAst, String(id)), avg = mean ?? (a + b) / 2;
     if (val == null) { if (p >= 0.05) ev = null; } else if (ev != null) ev += p * avg * val;
     return { id: String(id), p, a, b, val };
   });
