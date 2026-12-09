@@ -316,7 +316,7 @@ const EN = {
   "Alle Items": "All items", "Kategorie": "Category", "Ab Preis / Stück": "From / unit", "Marktwert": "Market value", "Menge": "Quantity", "Angebote": "Listings",
   "Händler-Flips": "Vendor flips", "Auktionen, die weniger kosten, als der Händler dir für das Item zahlt. Kaufen und direkt beim Händler verkaufen.": "Auctions that cost less than a vendor pays you for the item. Buy them and sell straight to a vendor.",
   "Mindestgewinn": "Min. profit", "Ab Preis": "From", "Händler zahlt": "Vendor pays", "Stück darunter": "Units below", "Einsatz": "Cost", "Gewinn": "Profit",
-  "Schnäppchen": "Deals", "Angebote unter deinem Höchstpreis. Gewinn = Weiterverkauf zum Marktwert abzüglich 5 % Auktionsgebühr.": "Listings below your maximum price. Profit = resale at market value minus the 5% auction cut.",
+  "Schnäppchen": "Deals", "Angebote unter deinem Höchstpreis. Gewinn = Weiterverkauf zum Verkaufswert abzüglich 5 % Auktionsgebühr. Standard: das Niedrigere aus aktuellem Marktwert und 14-Tage-Wert.": "Listings below your maximum price. Profit = resale at the sale value minus the 5% auction cut. Default: the lower of the current market value and the 14-day value.",
   "Höchstpreis": "Max. price", "% vom Markt": "% of market",
   "Handwerk": "Crafting", "Gewinn pro Herstellung: Verkaufswert abzüglich 5 % Auktionsgebühr minus Materialkosten. Rezepte und Händlerpreise aus den Spieldateien{0}.": "Profit per craft: sale value minus the 5% auction cut minus material cost. Recipes and vendor prices from the game files{0}.",
   " (Forever-Build {0})": " (Forever build {0})", "Beruf": "Profession", "Alle": "All", "Materialpreis": "Material price", "Verkaufswert": "Sale value", "Produkt": "Product", "Materialkosten": "Material cost",
@@ -640,14 +640,16 @@ function craftCost(key, depth = 0) {
 }
 
 /* ---------- Werkzeug-Einstellungen ---------- */
-const TOOLS_DEFAULT = { deal: "80% markt14", mat: "min(vendorbuy, markt14)", value: "markt14", vah: "min(minbuyout, markt14)", deMat: "markt14", minVendor: 0, minDeal: 1, minCraft: 1, minVah: 0, minDe: 0.1, prof: "" };
+const TOOLS_DEFAULT = { deal: "80% markt14", mat: "min(vendorbuy, markt14)", value: "min(minbuyout, markt, markt14)", dealSell: "min(markt, markt14)", vah: "min(minbuyout, markt14)", deMat: "min(minbuyout, markt, markt14)", minVendor: 0, minDeal: 1, minCraft: 1, minVah: 0, minDe: 0.1, prof: "" };
 const tools = Object.assign({}, TOOLS_DEFAULT, JSON.parse(localStorage.getItem("wowah.tools") || "{}"));
+// Frühere Standardwerte, die nie angepasst wurden, auf die neuen (konservativen) Standardwerte heben
+for (const [k, old] of [["value", "markt14"], ["deMat", "markt14"]]) if (tools[k] === old) tools[k] = TOOLS_DEFAULT[k];
 const saveTools = () => localStorage.setItem("wowah.tools", JSON.stringify(Object.fromEntries(Object.keys(TOOLS_DEFAULT).map((k) => [k, tools[k]]))));
 function setExpr(k, src) {
   try { tools[k + "Ast"] = compileExpr(src); tools[k] = src; tools[k + "Err"] = ""; saveTools(); }
   catch (e) { tools[k + "Err"] = e.message; }
 }
-for (const k of ["deal", "mat", "value", "vah", "deMat"]) { setExpr(k, tools[k]); if (tools[k + "Err"]) setExpr(k, TOOLS_DEFAULT[k]); }
+for (const k of ["deal", "dealSell", "mat", "value", "vah", "deMat"]) { setExpr(k, tools[k]); if (tools[k + "Err"]) setExpr(k, TOOLS_DEFAULT[k]); }
 
 /* ---------- Ansichten ---------- */
 const nameOf = (key) => st.names[key]?.n || "";
@@ -798,9 +800,9 @@ const VIEWS = {
   },
   deals: {
     label: "Schnäppchen",
-    intro: "Angebote unter deinem Höchstpreis. Gewinn = Weiterverkauf zum Marktwert abzüglich 5 % Auktionsgebühr.",
+    intro: "Angebote unter deinem Höchstpreis. Gewinn = Weiterverkauf zum Verkaufswert abzüglich 5 % Auktionsgebühr. Standard: das Niedrigere aus aktuellem Marktwert und 14-Tage-Wert.",
     sort: { k: "profit", dir: -1 },
-    controls: () => `${exprField("deal", L("Höchstpreis"))}<label class="field small-field"><span>${L("Mindestgewinn")}</span><input data-tool="minDeal" type="number" min="0" step="0.01" value="${tools.minDeal}"><span>g</span></label>`,
+    controls: () => `${exprField("deal", L("Höchstpreis"))}${exprField("dealSell", L("Verkaufswert"))}<label class="field small-field"><span>${L("Mindestgewinn")}</span><input data-tool="minDeal" type="number" min="0" step="0.01" value="${tools.minDeal}"><span>g</span></label>`,
     cols: [
       { k: "name", label: "Item", cls: "name", html: (r) => itemName(r.key), val: (r) => nameOf(r.key) || "￿" },
       { k: "min", label: "Ab Preis", num: 1, html: (r) => money(r.e.min), val: (r) => r.e.min },
@@ -810,11 +812,11 @@ const VIEWS = {
       { k: "profit", label: "Gewinn", num: 1, html: (r) => profitHtml(r.profit), val: (r) => r.profit },
     ],
     rows: () => {
-      if (!tools.dealAst) return [];
+      if (!tools.dealAst || !tools.dealSellAst) return [];
       const out = [], minP = gold(tools.minDeal);
       for (const e of st.idx.values()) {
         if (!isFinite(e.min)) continue;
-        const max = evalExpr(tools.dealAst, e.key), mkt = market14(e.key);
+        const max = evalExpr(tools.dealAst, e.key), mkt = evalExpr(tools.dealSellAst, e.key);
         if (max == null || !mkt || e.min > max) continue;
         let qtyU = 0, profit = 0;
         for (const [u, q] of e.rows) if (u != null && u <= max) { qtyU += q; profit += (mkt * (1 - AH_CUT) - u) * q; }
