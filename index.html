@@ -341,6 +341,11 @@ const EN = {
 };
 Object.assign(EN, {
   "Materialien": "Materials",
+  "Im AH kaufen, beim Händler verkaufen: Auktionen unter dem Preis, den der Händler zahlt. Keine AH-Gebühr.": "Buy on the AH, sell to a vendor: auctions below the vendor sell price. No AH cut.",
+  "Beim Händler kaufen, im AH verkaufen: Händlerware, die im AH nach 5 % Gebühr mehr einbringt.": "Buy from a vendor, sell on the AH: vendor goods worth more on the AH after the 5% cut.",
+  "Angebote unter deinem Höchstpreis (Standard 80 % des 14-Tage-Marktwerts), Gewinn nach 5 % Gebühr.": "Auctions below your max price (default 80% of the 14-day market value), profit after the 5% cut.",
+  "Ausrüstung kaufen und entzaubern: erwarteter Materialwert nach 5 % Gebühr liegt über dem Kaufpreis. Schätzwert, einzelne Ergebnisse streuen.": "Buy gear and disenchant it: expected material value after the 5% cut exceeds the price. Estimate; single results vary.",
+  "Rezepte, deren Verkaufswert nach 5 % Gebühr über den Materialkosten liegt.": "Recipes whose sale value after the 5% cut exceeds the material cost.",
   "Kategorien, Berufe und Werkzeuge": "Categories, professions and tools", "Navigation": "Navigation", "Kategorien": "Categories", "Berufe": "Professions", "Gewinn finden": "Find profit",
   "Stufe": "Level", "Trend": "Trend", "Händler → AH": "Vendor → AH",
   "Items, die ein Händler billiger verkauft, als sie im Auktionshaus nach 5 % Gebühr einbringen. Die Einstellkaution bekommst du beim Verkauf zurück; bleibt ein Item liegen, ist sie verloren. Manche Händlerware gibt es nur in begrenzter Stückzahl.": "Items a vendor sells for less than they fetch on the auction house after the 5% cut. You get the deposit back when the item sells; if it does not sell, the deposit is lost. Some vendor goods are limited in supply.",
@@ -921,6 +926,14 @@ const VIEWS = {
     rows: () => { const sk = mySkill(), p = tools.prof; tools.prof = st.prof; try { return VIEWS.craft.rows().filter((r) => r.rc.skill <= sk); } finally { tools.prof = p; } },
   },
 };
+// Kurze Erklärung der Werkzeuge als Tooltip in der Navigation
+const TIPS = {
+  vendor: "Im AH kaufen, beim Händler verkaufen: Auktionen unter dem Preis, den der Händler zahlt. Keine AH-Gebühr.",
+  vendorAh: "Beim Händler kaufen, im AH verkaufen: Händlerware, die im AH nach 5 % Gebühr mehr einbringt.",
+  deals: "Angebote unter deinem Höchstpreis (Standard 80 % des 14-Tage-Marktwerts), Gewinn nach 5 % Gebühr.",
+  de: "Ausrüstung kaufen und entzaubern: erwarteter Materialwert nach 5 % Gebühr liegt über dem Kaufpreis. Schätzwert, einzelne Ergebnisse streuen.",
+  craft: "Rezepte, deren Verkaufswert nach 5 % Gebühr über den Materialkosten liegt.",
+};
 const TOOL_VIEWS = ["vendor", "vendorAh", "deals", "de", "craft"];
 function computeCounts() {
   st.counts = {};
@@ -982,7 +995,7 @@ function renderNav() {
   h += `</div><div><div class="nh">${L("Berufe")}</div>${Object.keys(PROF_DE).map((p) =>
     nb(st.view.startsWith("prof") && st.prof === p, `data-nav="prof" data-p="${p}"`, esc(profName(p)), '<span class="cnt">›</span>')).join("")}</div>`;
   h += `<div><div class="nh">${L("Gewinn finden")}</div>${TOOL_VIEWS.map((k) =>
-    nb(st.view === k, `data-nav="view" data-v="${k}"`, L(VIEWS[k].label), st.counts[k] != null ? `<span class="badge">${nf.format(st.counts[k])}</span>` : "")).join("")}</div>`;
+    nb(st.view === k, `data-nav="view" data-v="${k}" title="${esc(L(TIPS[k]))}"`, L(VIEWS[k].label), st.counts[k] != null ? `<span class="badge">${nf.format(st.counts[k])}</span>` : "")).join("")}</div>`;
   $("navInner").innerHTML = h;
 }
 function renderVhead() {
