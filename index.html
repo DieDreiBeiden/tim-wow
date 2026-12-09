@@ -253,6 +253,7 @@
   </div>
 </dialog>
 
+<script src="market.js"></script>
 <script>
 "use strict";
 /* ---------- Konfiguration & Zustand ---------- */
@@ -460,7 +461,9 @@ function showMeta() {
     chips.push(`<span class="chip">${esc(m.label)}: ${nf.format(m.n)}</span>`);
     if (t) chips.push(`<span class="age" title="Blizzard aktualisiert die Daten etwa stündlich">${ageRing(age)}Stand ${t.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })}, vor ${age} Min.</span>`);
   }
-  if (st.histSnaps) chips.push(`<span class="chip" title="Gespeicherte Abrufe dieses Auktionshauses in diesem Browser, maximal 14 Tage">Verlauf: ${nf.format(st.histSnaps)} ${st.histSnaps === 1 ? "Abruf" : "Abrufe"}</span>`);
+  if (st.histSrc === "server") chips.push(`<span class="chip" title="Stündlich von der GitHub Action gesammelt, verschlüsselt mit deinem Zugang. Letzter Abruf ${new Date(st.histUpdated).toLocaleString("de-DE")}">Verlauf: Server, ${st.histDaysSrv} ${st.histDaysSrv === 1 ? "Tag" : "Tage"}</span>`);
+  else if (st.histSnaps) chips.push(`<span class="chip" title="Gespeicherte Abrufe dieses Auktionshauses in diesem Browser, maximal 14 Tage">Verlauf: ${nf.format(st.histSnaps)} ${st.histSnaps === 1 ? "Abruf" : "Abrufe"} in diesem Browser</span>`);
+  if (st.histLocked) chips.push(`<span class="chip" title="Der Server-Verlauf ist mit einem anderen Blizzard-Zugang verschlüsselt">Server-Verlauf gesperrt</span>`);
   if (!st.idx.size) chips.push("<span>Dieses Auktionshaus ist leer. Wähl ein anderes.</span>");
   setStatus(chips.join(""));
 }
@@ -553,8 +556,42 @@ const idb = () => dbP ||= new Promise((res, rej) => {
 });
 const idbReq = (r) => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
 
+/* ---------- Verlauf vom Server (GitHub Action, verschlüsselt) ---------- */
+const HISTORY_URL = "https://raw.githubusercontent.com/DieDreiBeiden/tim-wow/history/";
+async function loadServerHistory() {
+  const file = `${st.cfg.region}-${$("ruleset").value}-${$("ahSel").value}.bin`;
+  let res;
+  try { res = await fetch(HISTORY_URL + file, { cache: "no-cache" }); } catch { return null; }
+  if (!res.ok) return null;
+  const buf = new Uint8Array(await res.arrayBuffer());
+  if (new TextDecoder().decode(buf.subarray(0, 4)) !== "TIM1") return null;
+  try {
+    const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(`${st.cfg.id}:${st.cfg.secret}`), "PBKDF2", false, ["deriveKey"]);
+    const key = await crypto.subtle.deriveKey({ name: "PBKDF2", salt: buf.subarray(4, 20), iterations: 200000, hash: "SHA-256" }, base, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+    const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: buf.subarray(20, 32) }, key, buf.subarray(32));
+    const json = await new Response(new Blob([plain]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
+    return JSON.parse(json);
+  } catch { return { locked: true }; }   // anderer Zugang: Verlauf gehört nicht zu diesen Zugangsdaten
+}
+
 async function storeAndLoadHistory(t) {
-  st.hist = new Map();
+  st.hist = new Map(); st.histSrc = "lokal";
+  const srv = await loadServerHistory();
+  st.histLocked = !!srv?.locked;
+  if (srv && !srv.locked) {
+    // Ältere Tage als Tagesmittel, die letzten 48 Stunden stündlich
+    const recent = new Set(srv.hours.map(([ht]) => new Date(ht).toISOString().slice(0, 10)));
+    const add = (k, v) => { if (!st.hist.has(k)) st.hist.set(k, []); st.hist.get(k).push(v); };
+    for (const [d, items] of Object.entries(srv.days)) {
+      if (recent.has(d)) continue;
+      const dt = Date.parse(d + "T12:00:00Z");
+      for (const [k, [sum, n, mn, q]] of Object.entries(items)) add(k, [dt, Math.round(sum / n), mn, Math.round(q / n)]);
+    }
+    for (const [ht, snap] of srv.hours) for (const [k, v] of Object.entries(snap)) add(k, [ht, ...v]);
+    if (t > srv.t) for (const e of st.idx.values()) { const mk = marketNow(e); if (mk != null) add(e.key, [t, mk, isFinite(e.min) ? e.min : null, e.qty]); }
+    st.histSrc = "server"; st.histSnaps = srv.hours.length; st.histDaysSrv = Object.keys(srv.days).length; st.histUpdated = srv.t;
+    return;
+  }
   try {
     const db = await idb(), h = histKey(), cut = Date.now() - KEEP_DAYS * DAY;
     const m = {};
@@ -573,26 +610,11 @@ async function storeAndLoadHistory(t) {
 }
 
 /* ---------- Preisquellen ---------- */
-// Marktwert aus dem aktuellen Angebot: die günstigsten 15–30 % der Stückzahl, Abbruch bei einem Preissprung
-// von mindestens 20 %, danach Ausreißer jenseits von 1,5 Standardabweichungen verwerfen und mitteln.
+// Marktwert aus dem aktuellen Angebot, Berechnung in market.js (gleich wie in der GitHub Action)
 function marketNow(e) {
   if (!e) return null;
-  if (e.mkt !== undefined) return e.mkt;
-  const rows = e.rows.filter((r) => r[0] != null).map((r) => [r[0], r[1]]).sort((a, b) => a[0] - b[0]);
-  const N = rows.reduce((s, r) => s + r[1], 0);
-  if (!N) return (e.mkt = null);
-  const lo = Math.max(1, Math.ceil(N * 0.15)), hi = Math.max(lo, Math.floor(N * 0.3));
-  const take = []; let cnt = 0, prev = null;
-  for (const [u, q] of rows) {
-    if (cnt >= hi) break;
-    if (cnt >= lo && prev != null && u >= prev * 1.2) break;
-    const n = Math.min(q, hi - cnt); take.push([u, n]); cnt += n; prev = u;
-  }
-  const mean = take.reduce((s, [u, n]) => s + u * n, 0) / cnt;
-  const sd = Math.sqrt(take.reduce((s, [u, n]) => s + n * (u - mean) ** 2, 0) / cnt);
-  const keep = take.filter(([u]) => Math.abs(u - mean) <= 1.5 * sd || sd === 0);
-  const kn = keep.reduce((s, [, n]) => s + n, 0);
-  return (e.mkt = Math.round(keep.reduce((s, [u, n]) => s + u * n, 0) / kn));
+  if (e.mkt === undefined) e.mkt = timMarket(e.rows.map((r) => [r[0], r[1]]));
+  return e.mkt;
 }
 
 // 14-Tage-Marktwert: Tagesmittel der gespeicherten Abrufe, die letzten 3 Tage zählen dreifach.

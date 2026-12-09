@@ -23,6 +23,12 @@ Auktionshaus-Browser für **WoW Forever**, ohne Login ins Spiel. Tim liest die A
 - Handwerk: Materialkosten, Verkaufswert und Gewinn für Classic-Rezepte
 - Detailansicht: alle Preisquellen, Preisverlauf, Einstellpreis-Empfehlung, Rezept mit Materialpreisen
 
+## Stündlicher Preisverlauf (GitHub Action)
+
+`.github/workflows/history.yml` ruft stündlich alle Auktionshäuser des Spielstils „Normal“ (EU) ab und speichert pro Item Marktwert, Mindestpreis und Menge: 48 Stunden stündlich, 14 Tage als Tagesmittel. Die Dateien liegen auf dem Branch `history` (immer nur ein Commit) und sind mit AES-256-GCM verschlüsselt. Der Schlüssel wird aus Blizzard Client ID und Secret abgeleitet, Tim kann den Verlauf also nur mit genau diesem Zugang lesen. Mit anderen Zugangsdaten nutzt Tim den Verlauf im Browser.
+
+Einrichtung: unter Settings, Secrets and variables, Actions die Secrets `BLIZZARD_CLIENT_ID` und `BLIZZARD_CLIENT_SECRET` anlegen. Optional als Variablen: `TIM_REGION` (Standard `eu`), `TIM_RULESETS` (Standard `Normal`, mehrere mit Komma). Wird das Secret geändert, beginnt der Verlauf neu.
+
 ## Preis-Ausdrücke
 
 Preisquellen: `minbuyout`, `markt`, `markt14`, `haendler` (Händler zahlt), `vendorbuy` (Händler verkauft), `herstellung`.
