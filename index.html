@@ -311,7 +311,7 @@ const EN = {
   "Spielstil": "Ruleset", "Fraktion": "Faction", "Suche": "Search", "Itemname oder ID": "Item name or ID", "Nur Favoriten": "Favorites only",
   "Ansicht": "View", "Zurück": "Previous", "Weiter": "Next", "Allianz": "Alliance", "Horde": "Horde", "Blizzard-Haus {0}": "Blizzard house {0}", ", leer": ", empty",
   "{0} Items": "{0} items", "{0} Auktionen, {1} Handelswaren": "{0} auctions, {1} commodities", "Tim holt die Daten stündlich von Blizzard": "Tim fetches the data from Blizzard every hour",
-  "Stand {0}, vor {1} Min.": "Updated {0}, {1} min ago", "Marktwert-Verlauf, maximal 14 Tage": "Market value history, up to 14 days", "Verlauf: {0} Tag": "History: {0} day", "Verlauf: {0} Tage": "History: {0} days",
+  "Stand {0}, vor {1} Min.": "Updated {0}, {1} min ago", "Stand {0}, vor {1} Std.": "Updated {0}, {1} h ago", "Daten veraltet": "Data outdated", "Der stündliche Abruf ist mehrfach ausgefallen. Preise und Gewinne können veraltet sein.": "The hourly update failed several times. Prices and profits may be outdated.", "Marktwert-Verlauf, maximal 14 Tage": "Market value history, up to 14 days", "Verlauf: {0} Tag": "History: {0} day", "Verlauf: {0} Tage": "History: {0} days",
   "Beim letzten Abruf war Blizzard für dieses Haus nicht erreichbar": "Blizzard could not be reached for this house on the last fetch", "älterer Stand": "older data",
   "Für diese Fraktion gibt es gerade keine Angebote.": "There are no listings for this faction right now.", "Daten für dieses Auktionshaus fehlen ({0}).": "Data for this auction house is missing ({0}).",
   "Handelsware": "Commodity", "Auktion": "Auction", "Haustier": "Battle pet", "Item": "Item",
@@ -485,8 +485,9 @@ function showMeta() {
     `<span class="chip"${h.parts ? ` title="${esc(L("Blizzard-Haus {0}", h.parts.join(", ")))}"` : ""}>${esc(L(h.name || ""))}</span>`,
     `<span class="chip">${L("{0} Items", nf.format(st.idx.size))}</span>`,
     `<span class="chip">${L("{0} Auktionen, {1} Handelswaren", nf.format(h.auctions || 0), nf.format(h.commodities || 0))}</span>`,
-    `<span class="age" title="${L("Tim holt die Daten stündlich von Blizzard")}">${ageRing(age)}${L("Stand {0}, vor {1} Min.", new Date(h.t).toLocaleTimeString(LOCALE(), { hour: "2-digit", minute: "2-digit" }), age)}</span>`,
+    `<span class="age" title="${L("Tim holt die Daten stündlich von Blizzard")}">${ageRing(age)}${L(age >= 120 ? "Stand {0}, vor {1} Std." : "Stand {0}, vor {1} Min.", new Date(h.t).toLocaleString(LOCALE(), age >= 1440 ? { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" } : { hour: "2-digit", minute: "2-digit" }), age >= 120 ? Math.floor(age / 60) : age)}</span>`,
   ];
+  if (age >= 180) chips.push(`<span class="chip" style="background:var(--err);color:#1b1020;font-weight:600" title="${L("Der stündliche Abruf ist mehrfach ausgefallen. Preise und Gewinne können veraltet sein.")}">${L("Daten veraltet")}</span>`);
   if (st.histDays) chips.push(`<span class="chip" title="${L("Marktwert-Verlauf, maximal 14 Tage")}">${L(st.histDays === 1 ? "Verlauf: {0} Tag" : "Verlauf: {0} Tage", st.histDays)}</span>`);
   if (h.stale) chips.push(`<span class="chip" title="${L("Beim letzten Abruf war Blizzard für dieses Haus nicht erreichbar")}">${L("älterer Stand")}</span>`);
   if (!st.idx.size) chips.push(`<span>${L("Für diese Fraktion gibt es gerade keine Angebote.")}</span>`);
