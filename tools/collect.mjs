@@ -6,6 +6,7 @@
 //   hist-<spielstil>-<fraktion>.json Verlauf: 24 Stunden stündlich, 14 Tage als Tagesmittel
 //   names-de_DE.json, names-en_US.json  Itemnamen, Qualität, Kategorie auf Deutsch und Englisch
 //   tt-<0..63>.json            Item-Tooltips (Deutsch und Englisch), verteilt nach Item-ID % 64
+//   icons.json                 Icon-Namen pro Item (Bild von render.worldofwarcraft.com)
 // Der bisherige Stand wird vor dem Lauf von der veröffentlichten Website geladen (PREV_URL).
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from "node:fs";
 import "../market.js";
@@ -122,6 +123,34 @@ function tooltip(data, tr) {
   return L;
 }
 
+// ---------- Icons ----------
+// Zuerst aus data/base-icons.json (wow-classic-items), nur neue Forever-Items über die Medien-API.
+const ICON_LIMIT = +env("ICON_LIMIT", 2000);
+async function resolveIcons(keys, icons) {
+  const f = new URL("../data/base-icons.json", import.meta.url);
+  const base = existsSync(f) ? JSON.parse(readFileSync(f)).icons : {};
+  let nb = 0, na = 0;
+  const todo = [];
+  for (const k of keys) {
+    if (k.startsWith("p") || icons[k] !== undefined) continue;
+    if (base[k]) { icons[k] = base[k]; nb++; } else todo.push(k);
+  }
+  let i = 0;
+  const one = async (k) => {
+    try {
+      let data;
+      try { data = (await api(`/data/wow/media/item/${k}`, { namespace: NS.stat })).data; }
+      catch (e) { if (e.status !== 404) throw e; data = (await api(`/data/wow/media/item/${k}`, { namespace: NS.fallback })).data; }
+      const url = (data.assets || []).find((a) => a.key === "icon")?.value || "";
+      icons[k] = (url.match(/\/([^/]+)\.jpg$/) || [])[1] || "";
+      na++;
+    } catch (e) { if (e.status === 404) icons[k] = ""; }
+  };
+  const list = todo.slice(0, ICON_LIMIT);
+  await Promise.all(Array.from({ length: 10 }, async () => { while (i < list.length) await one(list[i++]); }));
+  return { base: nb, api: na, open: [...keys].filter((k) => !k.startsWith("p") && icons[k] === undefined).length };
+}
+
 // ---------- Itemnamen ----------
 // Ohne locale-Parameter liefert Blizzard alle Sprachen auf einmal: ein Abruf füllt Deutsch und Englisch.
 async function resolveNames(keys, names, namesEn, tt) {
@@ -236,6 +265,10 @@ for (const rs of rulesets) {
 }
 const tt = await Promise.all(Array.from({ length: TT_BUCKETS }, async (_, b) => (await prev(`tt-${b}.json`)) || {}));
 const nr = await resolveNames(seen, names, namesEn, tt);
+const icons = (await prev("icons.json")) || {};
+const ni = await resolveIcons(seen, icons);
+writeFileSync(`${OUT}/icons.json`, JSON.stringify(icons));
+console.log(`Icons: ${ni.base} aus Basisdaten, ${ni.api} über die API, ${ni.open} noch offen.`);
 tt.forEach((b, i) => writeFileSync(`${OUT}/tt-${i}.json`, JSON.stringify(b)));
 writeFileSync(`${OUT}/names-de_DE.json`, JSON.stringify(names));
 writeFileSync(`${OUT}/names-en_US.json`, JSON.stringify(namesEn));
