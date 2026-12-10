@@ -466,6 +466,7 @@ const curRuleset = () => st.index?.rulesets.find((r) => String(r.id) === $("rule
 
 async function loadIndex() {
   st.index = await getJson(LIVE + "index.json");
+  fetch(LIVE + "sell.json").then((r) => r.ok ? r.json() : null).catch(() => null).then((d) => { st.sellApi = d; render(false); renderCards(); if (st.selected) renderDetail(false); });
   fetch(LIVE + "icons.json").then((r) => r.ok ? r.json() : {}).catch(() => ({})).then((d) => { st.icons = d; render(false); renderCards(); if (st.selected) renderDetail(false); });
   const sel = $("ruleset"), last = localStorage.getItem(prefKey("ruleset"));
   fillRulesets();
@@ -628,7 +629,8 @@ function market14(key) {
   return Math.round(s / w);
 }
 const histDays = (key) => new Set((st.hist?.get(key) || []).map(([t]) => Math.floor((Date.now() - t) / DAY))).size;
-const vendorSell = (key) => ext.vendor?.sell[key] ?? st.names[key]?.v ?? null;
+// Händler zahlt: zuerst der Wert vom Forever-Server (data/live/sell.json), sonst Spieldateien bzw. Classic-Lückenfüller
+const vendorSell = (key) => st.sellApi?.[key] ?? ext.vendor?.sell[key] ?? null;
 const vendorBuy = (key) => ext.vendor?.buy[key] ?? null;
 const minBuyout = (key) => { const e = st.idx.get(key); return e && isFinite(e.min) ? e.min : null; };
 

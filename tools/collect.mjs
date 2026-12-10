@@ -270,6 +270,12 @@ const ni = await resolveIcons(seen, icons);
 writeFileSync(`${OUT}/icons.json`, JSON.stringify(icons));
 console.log(`Icons: ${ni.base} aus Basisdaten, ${ni.api} über die API, ${ni.open} noch offen.`);
 tt.forEach((b, i) => writeFileSync(`${OUT}/tt-${i}.json`, JSON.stringify(b)));
+// Händler-Verkaufspreise direkt vom Forever-Server (preview_item.sell_price), für alle Items mit Tooltip.
+// Sie haben im Browser Vorrang vor data/vendor.json (Spieldateien und Classic-Lückenfüller).
+const sellApi = {};
+for (const b of tt) for (const [k, v] of Object.entries(b)) if (v && v[2] > 0) sellApi[k] = v[2];
+writeFileSync(`${OUT}/sell.json`, JSON.stringify(sellApi));
+console.log(`Händler-Verkaufspreise vom Server: ${Object.keys(sellApi).length}`);
 writeFileSync(`${OUT}/names-de_DE.json`, JSON.stringify(names));
 writeFileSync(`${OUT}/names-en_US.json`, JSON.stringify(namesEn));
 writeFileSync(`${OUT}/index.json`, JSON.stringify(index));
