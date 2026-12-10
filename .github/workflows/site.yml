@@ -33,7 +33,10 @@ jobs:
         run: |
           mkdir -p _site/data
           cp index.html market.js CNAME _site/
-          cp data/vendor.json data/recipes.json data/names-en.json data/gamedata.json data/items.json data/disenchant.json _site/data/
+          cp data/recipes.json data/names-en.json data/gamedata.json data/items.json data/disenchant.json _site/data/
+          # Händlerpreise: Spieldaten plus Händlerangebote aus WoW Forever (data/scans, Addon Tim Händler)
+          node tools/vendorimport.mjs _site/data
+          (cd addon && zip -qr ../_site/TimHaendler.zip TimHaendler)
 
       - name: Auktionen abrufen
         env:
