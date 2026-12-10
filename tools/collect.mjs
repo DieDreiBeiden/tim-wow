@@ -265,6 +265,38 @@ for (const rs of rulesets) {
 }
 const tt = await Promise.all(Array.from({ length: TT_BUCKETS }, async (_, b) => (await prev(`tt-${b}.json`)) || {}));
 const nr = await resolveNames(seen, names, namesEn, tt);
+// Item-Level, Mindeststufe und Qualität aus der Forever-Datenbank von Wowhead.
+// Forever hat einzelne Classic-Items angepasst; Blizzard-API und Spieldateien kennen die neuen Werte nicht.
+// Jedes Item wird einmal abgefragt (gespeichert in wh.json), höchstens WH_LIMIT pro Lauf, 4 Abrufe pro Sekunde.
+const WH_LIMIT = +(process.env.WH_LIMIT || 1500);
+async function resolveWh(keys, wh) {
+  const todo = [...keys].filter((k) => !k.startsWith("p") && !(k in wh)).slice(0, WH_LIMIT);
+  let ok = 0, fail = 0;
+  for (let i = 0; i < todo.length; i += 4) {
+    await Promise.all(todo.slice(i, i + 4).map(async (k) => {
+      try {
+        const r = await fetch(`https://nether.wowhead.com/forever/tooltip/item/${k}`, { headers: { "User-Agent": "Tim AH-Browser (tim.starbane.de)" } });
+        if (r.status === 404) { wh[k] = 0; return; }
+        if (!r.ok) { fail++; return; }
+        const d = await r.json(), h = String(d.tooltip || "");
+        // Rezepte enthalten danach den Tooltip des Produkts: nur bis zum eigenen Verkaufspreis lesen.
+        const cut = [h.indexOf("whtt-sellprice"), h.indexOf("<!--nstart-->", h.indexOf("<!--nstart-->") + 1)].filter((x) => x > 0);
+        const own = cut.length ? h.slice(0, Math.min(...cut)) : h;
+        const il = /<!--ilvl-->(\d+)/.exec(own), rl = /<!--rlvl-->(\d+)/.exec(own);
+        wh[k] = [il ? +il[1] : null, rl ? +rl[1] : 0, Number.isInteger(d.quality) ? d.quality : null];
+        ok++;
+      } catch { fail++; }
+    }));
+    await new Promise((res) => setTimeout(res, 1000));
+    if (fail > 50) break; // Wowhead nicht erreichbar oder sperrt: im nächsten Lauf weiter
+  }
+  return { ok, fail, open: [...keys].filter((k) => !k.startsWith("p") && !(k in wh)).length };
+}
+const wh = (await prev("wh.json")) || {};
+const nw = await resolveWh(seen, wh);
+writeFileSync(`${OUT}/wh.json`, JSON.stringify(wh));
+console.log(`Wowhead-Werte: ${nw.ok} neu, ${nw.fail} Fehler, ${nw.open} noch offen.`);
+
 const icons = (await prev("icons.json")) || {};
 const ni = await resolveIcons(seen, icons);
 writeFileSync(`${OUT}/icons.json`, JSON.stringify(icons));

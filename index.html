@@ -471,6 +471,7 @@ const curRuleset = () => st.index?.rulesets.find((r) => String(r.id) === $("rule
 
 async function loadIndex() {
   st.index = await getJson(LIVE + "index.json");
+  fetch(LIVE + "wh.json").then((r) => r.ok ? r.json() : null).catch(() => null).then((d) => { ext.wh = d; applyWh(); render(false); renderCards(); if (st.selected) renderDetail(false); });
   fetch(LIVE + "sell.json").then((r) => r.ok ? r.json() : null).catch(() => null).then((d) => { st.sellApi = d; render(false); renderCards(); if (st.selected) renderDetail(false); });
   fetch(LIVE + "icons.json").then((r) => r.ok ? r.json() : {}).catch(() => ({})).then((d) => { st.icons = d; render(false); renderCards(); if (st.selected) renderDetail(false); });
   const sel = $("ruleset"), last = localStorage.getItem(prefKey("ruleset"));
@@ -594,7 +595,7 @@ const ext = { vendor: null, recipes: [], byProduct: new Map(), namesEn: {}, meta
 async function loadExtData() {
   try {
     const [v, r, n, m, it, de] = await Promise.all(["data/vendor.json", "data/recipes.json", "data/names-en.json", "data/gamedata.json", "data/items.json", "data/disenchant.json"].map((u) => fetch(u).then((x) => { if (!x.ok) throw new Error(u); return x.json(); })));
-    ext.vendor = v; ext.namesEn = n; ext.meta = m; ext.items = it; ext.de = de;
+    ext.vendor = v; ext.namesEn = n; ext.meta = m; ext.items = it; ext.de = de; applyWh();
     ext.recipes = r.recipes.map(([p, prof, skill, a, b, reag]) => ({ p: String(p), prof, skill, yield: (a + b) / 2, reag: reag.map(([id, n]) => [String(id), n]) }));
     for (const [i, rc] of ext.recipes.entries()) {
       if (!ext.byProduct.has(rc.p)) ext.byProduct.set(rc.p, []); ext.byProduct.get(rc.p).push(i);
@@ -729,12 +730,12 @@ const nameOf = (key) => st.names[key]?.n || "";
 const itemName = (key) => {
   const info = st.names[key];
   if (!info) return `<span class="pending">${L(key.startsWith("p") ? "Haustier" : "Item")} ${esc(key.replace(/^p/, ""))} …</span>`;
-  return `<span class="q-${esc(info.q || "COMMON")}">${esc(info.n)}</span>`;
+  return `<span class="q-${esc(qualOf(key) || info.q || "COMMON")}">${esc(info.n)}</span>`;
 };
 // Icons von Blizzards Bildserver; Namen aus data/live/icons.json
 const ICON_URL = (n, size = 36) => `https://render.worldofwarcraft.com/eu/icons/${size}/${n}.jpg`;
 const iconHtml = (key, cls = "") => {
-  const n = st.icons?.[key], q = st.names[key]?.q || qualOf(key) || "COMMON";
+  const n = st.icons?.[key], q = qualOf(key) || st.names[key]?.q || "COMMON";
   return `<span class="ico ${cls} b-${esc(q)}"${n ? ` style="background-image:url('${ICON_URL(encodeURIComponent(n), cls === "lg" ? 56 : 36)}')"` : ""} aria-hidden="true"></span>`;
 };
 const itemCell = (key, sub = "") => `<span class="nmw">${iconHtml(key)}<span>${itemName(key)}${sub ? `<small>${esc(sub)}</small>` : ""}</span></span>`;
@@ -745,6 +746,22 @@ const profitHtml = (v) => v == null ? money(null) : `<span class="${v >= 0 ? "po
 /* ---------- Kategorien, Filter, Berufe ---------- */
 // Item-Eigenschaften aus den Spieldateien: [klasse, unterklasse, platz, itemLevel, qualität, mindeststufe, berufsskill, entzauberbar]
 const meta = (key) => key.startsWith("p") ? null : ext.items[key] || null;
+// Forever-Korrekturen von Wowhead (data/live/wh.json: { id: [itemLevel, mindeststufe, qualität] }) in die Item-Daten übernehmen.
+// Entzauberbar neu bestimmen, wenn die Qualität sich ändert: Waffen und Rüstung ab grün bis episch.
+function applyWh() {
+  if (!ext.wh || !ext.items || !Object.keys(ext.items).length || ext.whApplied) return;
+  ext.whApplied = true;
+  for (const [k, v] of Object.entries(ext.wh)) {
+    const m = ext.items[k]; if (!m || !v) continue;
+    const [il, rl, q] = v;
+    if (il) m[3] = il;
+    m[5] = rl || 0;
+    if (q != null && q !== m[4]) {
+      if (m[0] === 2 || m[0] === 4) m[7] = q >= 2 && q <= 4 && (m[7] || m[4] < 2) ? 1 : 0;
+      m[4] = q;
+    }
+  }
+}
 const QUAL = ["POOR", "COMMON", "UNCOMMON", "RARE", "EPIC", "LEGENDARY"];
 const CLASS_ORDER = [2, 4, 1, 0, 7, 6, 11, 9, 5, 3, 15, 12, 13, -1];
 const CLASS_NAMES = {
@@ -762,7 +779,7 @@ const clsOf = (key) => meta(key)?.[0] ?? -1;
 const className = (c) => CLASS_NAMES[LANG === "en" ? "en" : "de"][c] ?? `#${c}`;
 const subName = (c, sc) => st.subNames.get(`${c}.${sc}`) || `#${sc}`;
 const reqLevel = (key) => meta(key)?.[5] || null;
-const qualOf = (key) => { const m = meta(key); return m ? QUAL[m[4]] : st.names[key]?.q || ""; };
+const qualOf = (key) => { const m = meta(key); return (m && QUAL[m[4]]) || st.names[key]?.q || ""; };
 st.subNames = new Map();
 st.cats = new Map();
 st.cat = JSON.parse(localStorage.getItem("wowah.cat") || "null") || { c: null, s: null };
