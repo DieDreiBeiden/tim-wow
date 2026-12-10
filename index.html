@@ -49,6 +49,9 @@
   .lang button[aria-pressed="true"] { background: var(--gold); color: var(--gold-ink); }
   .ghost { background: transparent; border: 1px solid var(--seam); border-radius: var(--r-s); padding: 7px 14px; cursor: pointer; }
   .ghost:hover { border-color: var(--haze); }
+  .gbtns { display: flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
+  .gbtns .ghost { padding: 5px 10px; font-size: 13px; }
+  .glist { display: flex; flex-wrap: wrap; gap: 6px; }
 
   /* Befehlsleiste */
   .bar { margin: 0 24px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px; background: var(--deep); border: 1px solid var(--seam-soft); border-radius: var(--r-l); }
@@ -260,7 +263,7 @@
   <label class="field"><span data-l="Spielstil">Spielstil</span><select id="ruleset" data-l-aria="Spielstil" aria-label="Spielstil"></select></label>
   <label class="field"><span data-l="Fraktion">Fraktion</span><select id="ahSel" data-l-aria="Fraktion" aria-label="Fraktion"></select></label>
   <label class="field search"><span data-l="Suche">Suche</span><input id="q" type="search" data-l-ph="Itemname oder ID" placeholder="Itemname oder ID"></label>
-  <label class="check"><input type="checkbox" id="onlyFav"> <span data-l="Nur Favoriten">Nur Favoriten</span></label>
+  <label class="field"><span data-l="Liste">Liste</span><select id="listSel" data-l-aria="Liste" aria-label="Liste"></select></label>
 </div>
 
 <div id="status"></div>
@@ -300,6 +303,9 @@ const st = {
   names: {},              // key -> {n, q, c, s}
   hist: new Map(),
   fav: new Set(JSON.parse(localStorage.getItem("wowah.fav") || "[]")),
+  // Eigene Gruppen: [{ id, name, items: [key, ...] }]; Liste: "" alle, "fav" Favoriten, "g:<id>" Gruppe
+  groups: JSON.parse(localStorage.getItem("wowah.groups") || "[]"),
+  list: localStorage.getItem("wowah.list") || "",
   page: 0, query: "", searchKeys: null, selected: null, loading: false,
 };
 const prefKey = (k) => `wowah.${k}.${st.index?.region || "eu"}`;
@@ -345,7 +351,15 @@ const EN = {
   "Normal": "Normal", "Rollenspiel": "Roleplay", "Rollenspiel-PvP": "Roleplay PvP",
 };
 Object.assign(EN, {
-  "Materialien": "Materials", "Verkaufspreis:": "Sell price:", "Benötigt Stufe {0}": "Requires level {0}",
+  "Materialien": "Materials", "Liste": "List", "Favoriten": "Favorites", "Meine Listen": "My lists", "Neue Gruppe": "New group", "Gruppen": "Groups",
+  "Name der neuen Gruppe:": "Name of the new group:", "Neuer Name:": "New name:", "Gruppe „{0}“ mit {1} Items löschen? Das lässt sich nicht rückgängig machen.": "Delete group \"{0}\" with {1} items? This cannot be undone.",
+  "{0} Items in die Zwischenablage kopiert.": "{0} items copied to the clipboard.", "Zum Kopieren:": "To copy:",
+  "Item-IDs einfügen, z. B. aus einem TSM-Gruppen-Export (i:123,i:456) oder durch Komma getrennt:": "Paste item IDs, e.g. from a TSM group export (i:123,i:456) or comma separated:",
+  "{0} Items hinzugefügt.": "{0} items added.", "{0} von {1} gerade im Angebot": "{0} of {1} currently listed", "Treffer hinzufügen": "Add results",
+  "Alle Treffer der aktuellen Ansicht ohne Listenfilter zur Gruppe hinzufügen": "Add all results of the current view (without list filter) to the group",
+  "Importieren": "Import", "Exportieren": "Export", "Umbenennen": "Rename", "Löschen": "Delete", "Filter aufheben": "Clear filter",
+  "Keine Favoriten in dieser Ansicht. Markier Items mit dem Stern.": "No favorites in this view. Mark items with the star.",
+  "Keine Items dieser Gruppe in dieser Ansicht. Füg Items in der Detailansicht rechts hinzu.": "No items of this group in this view. Add items in the detail panel on the right.", "Verkaufspreis:": "Sell price:", "Benötigt Stufe {0}": "Requires level {0}",
   "Im AH kaufen, beim Händler verkaufen: Auktionen unter dem Preis, den der Händler zahlt. Keine AH-Gebühr.": "Buy on the AH, sell to a vendor: auctions below the vendor sell price. No AH cut.",
   "Beim Händler kaufen, im AH verkaufen: Händlerware, die im AH nach 5 % Gebühr mehr einbringt.": "Buy from a vendor, sell on the AH: vendor goods worth more on the AH after the 5% cut.",
   "Angebote unter deinem Höchstpreis (Standard 80 % des 14-Tage-Marktwerts), Gewinn nach 5 % Gebühr.": "Auctions below your max price (default 80% of the 14-day market value), profit after the 5% cut.",
@@ -378,7 +392,7 @@ function applyStatic() {
 async function setLang(l) {
   if (l === LANG) return;
   LANG = l; localStorage.setItem("wowah.lang", l); nf = new Intl.NumberFormat(LOCALE());
-  applyStatic(); renderTabs();
+  applyStatic(); fillListSel(); renderTabs();
   if (st.index) { fillRulesets(); fillHouses(); st.names = {}; await loadNames(); buildCats(); renderTabs(); showMeta(); }
   renderOnboard(); render(); renderDetail(false);
 }
@@ -959,11 +973,65 @@ if (st.view.startsWith("prof") || !VIEWS[st.view]) st.view = "browse";
 const viewKey = () => st.view === "prof" ? st.ptab : st.view;
 const curSort = () => st.sorts[viewKey()] || curView().sort;
 
+/* ---------- Favoriten und eigene Gruppen ---------- */
+const saveGroups = () => localStorage.setItem("wowah.groups", JSON.stringify(st.groups));
+const groupOf = (id) => st.groups.find((g) => g.id === id);
+const curGroup = () => st.list.startsWith("g:") ? groupOf(st.list.slice(2)) : null;
+function listSet() {
+  if (st.list === "fav") return st.fav;
+  const g = curGroup(); return g ? new Set(g.items) : null;
+}
+function setList(v) {
+  st.list = v && (v === "fav" || groupOf(v.slice(2))) ? v : "";
+  localStorage.setItem("wowah.list", st.list); st.page = 0;
+  fillListSel(); renderTabs(); render();
+}
+function fillListSel() {
+  const o = (v, l) => `<option value="${esc(v)}" ${st.list === v ? "selected" : ""}>${esc(l)}</option>`;
+  $("listSel").innerHTML = o("", L("Alle Items")) + o("fav", `${L("Favoriten")} (${st.fav.size})`) +
+    st.groups.map((g) => o("g:" + g.id, `${g.name} (${g.items.length})`)).join("");
+}
+function newGroup(firstKey) {
+  const name = (prompt(L("Name der neuen Gruppe:")) || "").trim(); if (!name) return null;
+  const g = { id: Date.now().toString(36), name, items: firstKey ? [firstKey] : [] };
+  st.groups.push(g); saveGroups(); return g;
+}
+function groupAction(act) {
+  const g = curGroup(); if (!g) return;
+  if (act === "rename") { const n = (prompt(L("Neuer Name:"), g.name) || "").trim(); if (n) { g.name = n; saveGroups(); } }
+  else if (act === "delete") {
+    if (!confirm(L("Gruppe „{0}“ mit {1} Items löschen? Das lässt sich nicht rückgängig machen.", g.name, g.items.length))) return;
+    st.groups = st.groups.filter((x) => x !== g); saveGroups(); setList(""); return;
+  } else if (act === "export") {
+    // Format wie TSM-Gruppen-Export: i:123,i:456
+    const txt = g.items.filter((k) => !k.startsWith("p")).map((k) => "i:" + k).join(",");
+    (navigator.clipboard?.writeText(txt) || Promise.reject()).then(() => alert(L("{0} Items in die Zwischenablage kopiert.", g.items.length)), () => prompt(L("Zum Kopieren:"), txt));
+    return;
+  } else if (act === "import") {
+    const txt = prompt(L("Item-IDs einfügen, z. B. aus einem TSM-Gruppen-Export (i:123,i:456) oder durch Komma getrennt:")); if (!txt) return;
+    const ids = [...new Set((txt.match(/\d+/g) || []).filter((x) => +x > 0))], before = g.items.length;
+    g.items = [...new Set([...g.items, ...ids])]; saveGroups();
+    alert(L("{0} Items hinzugefügt.", g.items.length - before));
+  } else if (act === "addAll") {
+    const keys = currentListAll().map((r) => r.key), before = g.items.length;
+    g.items = [...new Set([...g.items, ...keys])]; saveGroups();
+    alert(L("{0} Items hinzugefügt.", g.items.length - before));
+  }
+  fillListSel(); renderTabs(); render();
+}
+function toggleGroup(id, key) {
+  const g = groupOf(id); if (!g) return;
+  g.items = g.items.includes(key) ? g.items.filter((k) => k !== key) : [...g.items, key];
+  saveGroups(); fillListSel(); renderNav(); render(false); renderDetail(false);
+}
+// Treffer der Ansicht ohne Listenfilter, für "Alle Treffer hinzufügen"
+function currentListAll() { const l = st.list; st.list = ""; try { return currentList(); } finally { st.list = l; } }
+
 function currentList() {
   const v = curView(), q = st.query.trim().toLowerCase();
   let list = v.rows();
   if (v.filters) list = list.filter((r) => passFilters(r.key));
-  if ($("onlyFav").checked) list = list.filter((r) => st.fav.has(r.key));
+  const ls = listSet(); if (ls) list = list.filter((r) => ls.has(r.key));
   if (q) list = list.filter((r) => (st.searchKeys && st.searchKeys.has(r.key)) || r.key === q || nameOf(r.key).toLowerCase().includes(q));
   const { k, dir } = curSort(), col = v.cols.find((c) => c.k === k) || v.cols[0];
   const val = (r) => col.val ? col.val(r) : 0;
@@ -992,7 +1060,9 @@ function renderNav() {
   const nb = (on, attrs, label, extra = "") => `<button class="nb ${on ? "on" : ""}" ${attrs}><span>${label}</span>${extra}</button>`;
   const cnt = (n) => `<span class="cnt">${nf.format(n)}</span>`;
   const browse = st.view === "browse";
-  let h = `<div><div class="nh">${L("Kategorien")}</div>${nb(browse && st.cat.c == null, 'data-nav="cat" data-c=""', L("Alle Items"), cnt(st.idx.size))}`;
+  let h = `<div><div class="nh">${L("Meine Listen")}</div>${nb(st.list === "fav", 'data-list="fav"', "★ " + L("Favoriten"), cnt(st.fav.size))}${st.groups.map((g) =>
+    nb(st.list === "g:" + g.id, `data-list="g:${esc(g.id)}"`, esc(g.name), cnt(g.items.length))).join("")}${nb(false, 'data-newgroup', "+ " + L("Neue Gruppe"))}</div>`;
+  h += `<div><div class="nh">${L("Kategorien")}</div>${nb(browse && st.cat.c == null, 'data-nav="cat" data-c=""', L("Alle Items"), cnt(st.idx.size))}`;
   for (const c of CLASS_ORDER) {
     const e = st.cats.get(c); if (!e) continue;
     const open = browse && st.cat.c === c;
@@ -1017,6 +1087,15 @@ function renderVhead() {
       <label class="skill">${L("Mein Skill")} <b>${mySkill()}</b><input type="range" min="1" max="300" value="${mySkill()}" data-skill aria-label="${L("Mein Skill")}"></label>
       <div class="ptabs" role="tablist">${PTABS.map(([k, l]) => `<button role="tab" class="ptab ${st.ptab === k ? "on" : ""}" aria-selected="${st.ptab === k}" data-ptab="${k}">${L(l)}${k === "overview" ? "" : `<span>${n(k)}</span>`}</button>`).join("")}</div>`;
   } else h = `<h2>${L(v.label)}</h2>`;
+  if (st.list) {
+    const g = curGroup(), name = g ? g.name : L("Favoriten"), n = g ? g.items.length : st.fav.size;
+    const on = [...(listSet() || [])].filter((k) => st.idx.has(k)).length;
+    h += `<span class="crumb">${L("Liste")}: <b style="color:var(--text)">${esc(name)}</b>, ${L("{0} von {1} gerade im Angebot", nf.format(on), nf.format(n))}</span>
+      <div class="gbtns">${g ? `<button class="ghost" data-gact="addAll" title="${L("Alle Treffer der aktuellen Ansicht ohne Listenfilter zur Gruppe hinzufügen")}">${L("Treffer hinzufügen")}</button>
+      <button class="ghost" data-gact="import">${L("Importieren")}</button><button class="ghost" data-gact="export">${L("Exportieren")}</button>
+      <button class="ghost" data-gact="rename">${L("Umbenennen")}</button><button class="ghost" data-gact="delete">${L("Löschen")}</button>` : ""}
+      <button class="ghost" data-list="">${L("Filter aufheben")}</button></div>`;
+  }
   $("vhead").innerHTML = h;
   $("vhead").hidden = !st.idx.size;
 }
@@ -1073,7 +1152,8 @@ function render(resolveNames = true) {
   const slice = list.slice(st.page * PAGE, st.page * PAGE + PAGE);
   if (resolveNames) resolve(slice.flatMap((r) => r.rc ? [r.key, ...r.rc.reag.map(([id]) => id)] : [r.key]));
   const empty = st.query ? L("Kein Treffer für „{0}“. Anderen Begriff oder die Item-ID versuchen.", esc(st.query.trim()))
-    : L($("onlyFav").checked ? "Keine Favoriten in dieser Liste. Markier Items mit dem Stern."
+    : L(st.list === "fav" ? "Keine Favoriten in dieser Ansicht. Markier Items mit dem Stern."
+    : st.list ? "Keine Items dieser Gruppe in dieser Ansicht. Füg Items in der Detailansicht rechts hinzu."
     : st.view === "browse" ? "Keine Einträge." : "Gerade nichts gefunden. Senk den Mindestgewinn oder lade später neu.");
   $("rows").innerHTML = slice.length ? slice.map((r) => `<tr data-k="${esc(r.key)}" class="${st.selected === r.key ? "sel" : ""}">
       <td>${starHtml(r.key)}</td>${v.cols.map((c) => `<td class="${c.num ? "num" : ""} ${c.cls || ""}">${c.html(r)}</td>`).join("")}</tr>`).join("")
@@ -1197,6 +1277,8 @@ function renderDetail(fetchIfNeeded = true) {
       <div><b>${nf.format(e.n)}</b><span>${L("Auktionen")}</span></div>
       <div><b>${nf.format(lad.length)}</b><span>${L("Preisstufen")}</span></div>
     </div>` : ""}
+    <h3 class="d-sec">${L("Gruppen")}</h3><div class="glist">${st.groups.map((g) =>
+      `<button class="fchip" data-gtoggle="${esc(g.id)}" aria-pressed="${g.items.includes(key)}">${g.items.includes(key) ? "✓ " : ""}${esc(g.name)}</button>`).join("")}<button class="fchip" data-newgroup="${esc(key)}">+ ${L("Neue Gruppe")}</button></div>
     <h3 class="d-sec">${L("Preisquellen")}</h3>
     <table class="ladder sources"><tbody>${src.map(([l, v, n]) => `<tr><td>${l}<span class="src-name">${n}</span></td><td class="num">${money(v)}</td></tr>`).join("")}</tbody></table>
     ${sparkline(key)}
@@ -1227,7 +1309,7 @@ $("ruleset").addEventListener("change", () => { fillHouses(); loadHouse(); });
 $("ahSel").addEventListener("change", loadHouse);
 let qT = null;
 $("q").addEventListener("input", () => { clearTimeout(qT); qT = setTimeout(() => { st.query = $("q").value; runSearch(); }, 250); });
-$("onlyFav").onchange = () => { st.page = 0; render(); };
+$("listSel").onchange = () => setList($("listSel").value);
 $("prev").onclick = () => { st.page--; render(); $("listWrap").scrollTop = 0; };
 $("next").onclick = () => { st.page++; render(); $("listWrap").scrollTop = 0; };
 document.addEventListener("change", (ev) => {
@@ -1261,11 +1343,19 @@ document.addEventListener("click", (ev) => {
   if (pt) { st.ptab = pt.dataset.ptab; st.page = 0; renderTabs(); render(); return; }
   const fc = ev.target.closest("[data-fchip]");
   if (fc) { st.f[fc.dataset.fchip] = !st.f[fc.dataset.fchip]; st.page = 0; renderFilters(); render(); return; }
+  const li = ev.target.closest("[data-list]");
+  if (li) { setList(li.dataset.list === st.list ? "" : li.dataset.list); if (matchMedia("(max-width: 1000px)").matches) $("navBox").open = false; return; }
+  const ng = ev.target.closest("[data-newgroup]");
+  if (ng) { const g = newGroup(ng.dataset.newgroup || null); if (g) { if (ng.dataset.newgroup) { fillListSel(); renderNav(); renderDetail(false); } else setList("g:" + g.id); } return; }
+  const ga = ev.target.closest("[data-gact]");
+  if (ga) { groupAction(ga.dataset.gact); return; }
+  const gt = ev.target.closest("[data-gtoggle]");
+  if (gt) { toggleGroup(gt.dataset.gtoggle, st.selected); return; }
   const fav = ev.target.closest("[data-fav]");
   if (fav) {
     const k = fav.dataset.fav;
     st.fav.has(k) ? st.fav.delete(k) : st.fav.add(k);
-    localStorage.setItem("wowah.fav", JSON.stringify([...st.fav]));
+    localStorage.setItem("wowah.fav", JSON.stringify([...st.fav])); fillListSel(); renderNav();
     render(false); if (st.selected === k) renderDetail(false); return;
   }
   const tr = ev.target.closest("#rows tr[data-k], #cards .crow[data-k]");
@@ -1287,7 +1377,8 @@ async function refreshIfNewer() {
   } catch { /* nächster Versuch in 5 Minuten */ }
 }
 async function init() {
-  applyStatic(); renderTabs(); renderOnboard(); renderDetail();
+  if (st.list && st.list !== "fav" && !groupOf(st.list.slice(2))) st.list = "";
+  applyStatic(); fillListSel(); renderTabs(); renderOnboard(); renderDetail();
   if (matchMedia("(max-width: 1000px)").matches) $("navBox").open = false;
   $("cfgInfo").textContent = "WoW Forever";
   try {

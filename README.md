@@ -6,6 +6,7 @@ Auktionshaus-Browser für **WoW Forever**, ohne Login. Wie bei TradeSkillMaster 
 
 - Spielstile (Normal, PvP, Rollenspiel) mit je 15 Auktionshäusern (Allianz, Horde, Schwarzwasser), Auktionen und Handelswaren
 - Suche nach Itemname oder ID, Sortierung, Favoriten, Anzeige des Datenalters; neue Daten werden automatisch nachgeladen
+- Eigene Gruppen (im Browser gespeichert): anlegen, umbenennen, löschen, Import und Export im TSM-Format `i:123,i:456`; Favoriten und Gruppen wirken als Listenfilter in allen Ansichten
 - Marktwert: aktueller Wert aus den günstigsten 15–30 % der Auktionen, gezählt nach Auktionen wie bei TSM (`market.js`) und 14-Tage-Wert (letzte 3 Tage zählen dreifach)
 - Kategorien wie im WoW-Auktionshaus (Itemklasse, Unterklasse, Platz) mit Filtern für Qualität, Stufe, Platz, "in Rezepten verwendet" und Händlerware
 - Berufe: pro Beruf Materialien, Muster im AH und lohnende Rezepte bis zum eigenen Skill
