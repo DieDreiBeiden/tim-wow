@@ -1,8 +1,0 @@
-## Interface: 16001
-## Title: Tim Händler
-## Notes: Schreibt beim Öffnen eines Händlers dessen Angebot mit, für tim.starbane.de
-## Author: Tim
-## Version: 1
-## SavedVariables: TimHaendlerDB
-
-TimHaendler.lua

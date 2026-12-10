@@ -43,8 +43,8 @@ Veröffentlichte Dateien unter `data/live/`: `index.json` (Spielstile, Häuser, 
 - Händlerpreise, Rezepte, englische Itemnamen (`data/vendor.json`, `data/recipes.json`, `data/names-en.json`): aus den Spieldateien (DB2) des WoW-Forever-Builds über [wago.tools](https://wago.tools).
 - Item-Eigenschaften (`data/items.json`: Klasse, Platz, Item-Level, Qualität, Stufe, entzauberbar): aus `Item`, `ItemSparse` und `ItemDisenchantLoot` des Forever-Builds; Werte, die `ItemSparse` nicht führt, aus `data/base-items.json`.
 - Nötiger Rezept-Skill: Der Forever-Build führt ihn nicht (fast immer 1). Er stammt aus `data/base-items.json` (wow-classic-items); wo er fehlt, zeigt Tim `?`.
+- Item-Werte im Tooltip: [Wowhead](https://www.wowhead.com/forever) (WoW-Forever-Datenbank) über den öffentlichen Tooltip-Dienst `nether.wowhead.com`, den auch Wowheads Einbett-Skript nutzt; der Browser lädt ihn erst beim Öffnen eines Items. Die Blizzard-API liefert für manche Items noch die alten Classic-Werte; sie bleibt Rückfallebene. Verkaufspreise kommen vom Forever-Server über die Blizzard-API (`data/live/sell.json`).
 - Lückenfüller (`data/base-vendor.json`, `data/base-items.json`): [wow-classic-items](https://github.com/Nakroma/wow-classic-items) 2.0.1, MIT-Lizenz, Stand 2022, für Items, die im Forever-Build fehlen, und für die Liste, welche Items Händler verkaufen.
-- Händlerangebote aus WoW Forever (`data/scans/*.lua`): mit dem eigenen Addon *Tim Händler* im Spiel mitgeschrieben. Sie haben bei „Händler verkauft“ Vorrang vor den Spieldaten und ergänzen Items, die es erst in Forever beim Händler gibt. Siehe unten.
 
 ## Auktionshäuser in WoW Forever
 
@@ -58,17 +58,6 @@ Forever hat keine Realms: Pro Region und Spielstil gibt es genau drei Auktionsh�
 | Rollenspiel-PvP (15) | 123 | 124 | 125 |
 
 112/115/118 sind leer. Die Zuordnung wurde für US ermittelt; für EU wird dieselbe angenommen. Abweichungen lassen sich mit der Variable `TIM_HOUSE_MAP` (JSON, z. B. `{"2":{"alliance":111,"horde":114}}`) korrigieren, ohne Code zu ändern.
-
-## Händlerpreise aus Forever sammeln
-
-Welche Items ein Händler verkauft, steht nicht in den Spieldateien und nicht in der Blizzard-API. Das Addon *Tim Händler* (`addon/TimHaendler`) schreibt deshalb bei jedem Händlerbesuch dessen Angebot mit.
-
-1. `https://tim.starbane.de/TimHaendler.zip` laden und in den Ordner `Interface/AddOns` deiner Forever-Installation entpacken, also dorthin, wo auch TradeSkillMaster liegt (Ordner `TimHaendler`).
-2. Im Spiel Händler ansprechen. Im Chat erscheint „Tim: … Angebote von … gespeichert“. `/tim` zeigt den Stand.
-3. Ausloggen oder `/reload`, damit WoW die Datei schreibt: `WTF/Account/<Account>/SavedVariables/TimHaendler.lua`.
-4. Die Datei auf GitHub nach `data/scans/` hochladen (Add file, Upload files), Name frei wählbar, z. B. `data/scans/main.lua`. Der nächste Lauf übernimmt sie.
-
-Gespeichert werden nur NPC, Zone, Fraktion, Ruf beim NPC und die Angebote, keine Charakter- oder Accountdaten. Rufrabatt (Wohlwollend 10 %, Respektvoll 15 %, Ehrfürchtig 20 %) wird herausgerechnet; Angebote mit begrenztem Vorrat oder Marken/Ehre zählen nicht als Händlerpreis, erscheinen aber im Detail unter „Beim Händler“. `tools/vendorimport.mjs` führt alle Dateien zusammen.
 
 ## Sprache
 

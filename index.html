@@ -216,6 +216,13 @@
   .tt { margin-top: 12px; padding: 9px 11px; background: rgba(6, 7, 16, .96); border: 1px solid #5c5c66; border-radius: 5px; box-shadow: inset 0 0 0 1px #000; font: 13px/1.45 var(--ui); color: #fff; }
   .tt div { display: flex; justify-content: space-between; gap: 12px; }
   .tt .tt-name { font-weight: 700; font-size: 15px; }
+  .tt-wh table { width: 100%; border-collapse: collapse; }
+  .tt-wh td, .tt-wh th { padding: 0; vertical-align: top; text-align: left; font-weight: 400; white-space: normal; border: 0; }
+  .tt-wh th { text-align: right; }
+  .tt-wh .tt-name { font-size: 15px; }
+  .tt-wh .q { color: #ffd100; } .tt-wh .q0 { color: #9d9d9d; } .tt-wh .q1 { color: #fff; } .tt-wh .q2 { color: #1eff00; }
+  .tt-wh .q3 { color: #1a87ff; } .tt-wh .q4 { color: #b45cf5; } .tt-wh .q5 { color: #ff8000; } .tt-wh .toycolor { color: #68ccef; }
+  .tt-wh .whtt-maxstack { color: #9d9d9d; }
   .tt .tt-meta { color: #9d9d9d; font-size: 12px; margin-top: 4px; }
   .hero { display: flex; align-items: end; justify-content: space-between; gap: 12px; margin: 18px 0 4px; flex-wrap: wrap; }
   .hero-price { font: 700 38px/1 var(--ui); letter-spacing: -.5px; }
@@ -237,8 +244,6 @@
   .ladder th, .ladder td { padding: 6px 8px; font-size: 13px; }
   .ladder tbody tr { border-bottom: 1px solid var(--seam-soft); }
   .ladder .info { color: var(--haze); white-space: normal; font-size: 12px; }
-  .vlist { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.6; }
-  .vlist small { color: var(--haze); }
   .more { color: var(--haze); font-size: 13px; margin-top: 8px; }
   .scrim { display: none; }
 
@@ -422,7 +427,7 @@ Object.assign(EN, {
   "Reagenzien der Rezepte bis Skill {0}, mit dem günstigeren Bezugsweg.": "Reagents of recipes up to skill {0}, with the cheaper source.",
   "Blass: mit deinem Skill noch nicht lernbar.": "Faded: not learnable at your skill yet.", "ab {0}": "from {0}", "Dieser Beruf hat keine Muster.": "This profession has no patterns.",
   "Lohnt sich jetzt": "Worth it now", "Gewinn pro Herstellung nach 5 % Gebühr, Rezepte bis Skill {0}.": "Profit per craft after the 5% cut, recipes up to skill {0}.",
-  "Gebraucht von": "Used by", "Beim Händler": "Sold by vendor", "begrenzter Vorrat": "limited stock", "und {0} weitere": "and {0} more", "Item-Level {0}": "Item level {0}", "Erwartungswert nach 5 % Gebühr. Ausbeute nach den Classic-Tabellen.": "Expected value after the 5% cut. Yield from the Classic tables.",
+  "Gebraucht von": "Used by", "Werte: Wowhead (WoW Forever)": "Stats: Wowhead (WoW Forever)", "Item-Level {0}": "Item level {0}", "Erwartungswert nach 5 % Gebühr. Ausbeute nach den Classic-Tabellen.": "Expected value after the 5% cut. Yield from the Classic tables.",
 });
 const L = (s, ...a) => String(LANG === "en" ? EN[s] ?? s : s).replace(/\{(\d)\}/g, (_, i) => a[i] ?? "");
 const LOCALE = () => LANG === "en" ? "en-GB" : "de-DE";
@@ -595,17 +600,7 @@ async function loadExtData() {
       if (!ext.byProduct.has(rc.p)) ext.byProduct.set(rc.p, []); ext.byProduct.get(rc.p).push(i);
       for (const [id] of rc.reag) { if (!ext.usedBy.has(id)) ext.usedBy.set(id, new Map()); const u = ext.usedBy.get(id); u.set(rc.prof, (u.get(rc.prof) || 0) + 1); }
     }
-    // Händlerangebote aus WoW Forever (Addon Tim Händler); fehlt die Datei, bleibt es bei den Spieldaten.
-    fetch("data/vendors.json").then((x) => x.ok ? x.json() : null).catch(() => null).then((d) => { ext.vendors = d; if (st.selected) renderDetail(false); });
   } catch (e) { ext.err = "Händlerpreise und Rezepte konnten nicht geladen werden. Diese Funktionen gehen nur über die Website (tim.starbane.de), nicht als lokal geöffnete Datei."; } // Übersetzung beim Anzeigen
-}
-
-// Wo es das Item beim Händler gibt (nur aus Forever-Beobachtungen)
-function vendorsHtml(key) {
-  const list = ext.vendors?.items?.[key]; if (!list?.length) return "";
-  const fac = { Alliance: L("Allianz"), Horde: L("Horde") };
-  const rows = list.slice(0, 8).map(([n, lim]) => { const v = ext.vendors.npcs[n] || []; return `<li>${esc(v[0] || "NPC " + n)}, ${esc(v[1] || "?")}${v[2] ? ` <small>(${esc(fac[v[2]] || v[2])})</small>` : ""}${lim ? ` <small class="pending">${L("begrenzter Vorrat")}</small>` : ""}</li>`; }).join("");
-  return `<h3 class="d-sec">${L("Beim Händler")}</h3><ul class="vlist">${rows}</ul>${list.length > 8 ? `<div class="more">${L("und {0} weitere", list.length - 8)}</div>` : ""}`;
 }
 
 const DAY = 86400000;
@@ -1309,6 +1304,37 @@ function ttData(key) {
     .then((d) => { ttCache.set(b, d); if (st.selected && +st.selected % TT_BUCKETS === b) renderDetail(false); }));
   return null;
 }
+// Item-Werte von Wowhead (Forever-Datenbank), über den öffentlichen Tooltip-Dienst, den auch Wowheads
+// Einbett-Skript nutzt. Grund: die Blizzard-API liefert für manche Items noch die alten Classic-Werte.
+const whCache = new Map();
+const WH_CLASS = /^(q\d?|whtt-[a-z-]+|toycolor)$/;
+function whSanitize(html) {
+  const doc = new DOMParser().parseFromString(`<div>${html}</div>`, "text/html");
+  const ok = new Set(["TABLE", "TBODY", "TR", "TD", "TH", "SPAN", "B", "BR", "DIV", "SMALL"]);
+  const walk = (n) => {
+    for (const c of [...n.childNodes]) {
+      if (c.nodeType === 3) continue;
+      if (c.nodeType !== 1) { c.remove(); continue; }
+      if (c.tagName === "A") { const sp = doc.createElement("span"); sp.append(...c.childNodes); c.replaceWith(sp); walk(sp); continue; }
+      if (!ok.has(c.tagName) || c.classList.contains("whtt-sellprice")) { c.remove(); continue; }
+      const cls = [...c.classList].filter((x) => WH_CLASS.test(x));
+      for (const at of [...c.attributes]) c.removeAttribute(at.name);
+      if (cls.length) c.className = cls.join(" ");
+      walk(c);
+    }
+  };
+  const root = doc.body.firstChild; walk(root); return root;
+}
+function whTooltip(key) {
+  if (key.startsWith("p")) return null;
+  const ck = LANG + key, c = whCache.get(ck);
+  if (c !== undefined) return c instanceof Promise ? null : c;
+  whCache.set(ck, fetch(`https://nether.wowhead.com/forever/tooltip/item/${encodeURIComponent(key)}${LANG === "en" ? "" : "?locale=3"}`)
+    .then((r) => r.ok ? r.json() : null).catch(() => null)
+    .then((d) => { whCache.set(ck, d?.tooltip ? whSanitize(d.tooltip) : null); if (st.selected === key) renderDetail(false); }));
+  return null;
+}
+
 function tooltipHtml(key) {
   const t = ttData(key), info = st.names[key], m = meta(key);
   let lines;
@@ -1318,6 +1344,13 @@ function tooltipHtml(key) {
     lines = [[info?.n || nameOf(key) || `Item ${key}`, "q:" + (qualOf(key) || "COMMON")]];
     if (slot || info?.s) lines.push(slot ? [slot, "ffffff", info?.s || ""] : [info.s, "ffffff"]);
     if (m?.[5] > 1) lines.push([L("Benötigt Stufe {0}", m[5]), "ffffff"]);
+  }
+  const sellW = vendorSell(key) ?? (t ? t[2] : null), sellRow = sellW ? `<div><span>${L("Verkaufspreis:")} ${money(sellW)}</span></div>` : "";
+  const wh = whTooltip(key);
+  if (wh) {
+    const el = wh.cloneNode(true), nm = el.querySelector("b[class^=q]");
+    if (nm) { nm.textContent = nameOf(key) || nm.textContent.replace(/^\[|\]$/g, ""); nm.classList.add("tt-name"); }
+    return `<div class="tt tt-wh">${el.innerHTML}${sellRow}<div class="tt-meta">${L("Werte: Wowhead (WoW Forever)")}</div></div>`;
   }
   if (!lines?.length) return "";
   const sell = t ? t[2] : vendorSell(key), il = (t && t[3]) || m?.[3];
@@ -1386,7 +1419,6 @@ function renderDetail(fetchIfNeeded = true) {
       <table class="ladder sources" style="margin-top:8px"><tbody>${src.map(([l, v, n]) => `<tr><td>${l}<span class="src-name">${n}</span></td><td class="num">${money(v)}</td></tr>`).join("")}</tbody></table>
       <h3 class="d-sec">${L("Marktwert-Verlauf")}</h3>${sparkline(key)}
       ${pp ? `<h3 class="d-sec">${L("Einstellpreis")}</h3><div class="post"><b>${money(pp.p)}</b><small>${esc(L(pp.why))}</small></div>` : ""}
-      ${vendorsHtml(key)}
       ${usedByText(key) ? `<h3 class="d-sec">${L("Gebraucht von")}</h3><div class="d-sub" style="margin:0">${esc(usedByText(key))}</div>` : ""}` : ""}
     ${tab === "craft" ? `${recipeHtml ? `<h3 class="d-sec">${L("Herstellung")}</h3>${recipeHtml}` : ""}${deHtml}` : ""}
     ${tab === "buy" && e ? `<h3 class="d-sec">${L("Was kostet eine bestimmte Menge?")}</h3>
